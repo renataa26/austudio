@@ -24,6 +24,7 @@ function site_header(string $active = 'home'): void {
         'home' => ['index.php?page=home', 'Beranda'],
         'booth' => ['index.php?page=booth', 'Photobooth'],
         'gallery' => ['index.php?page=gallery', 'Galeri'],
+        'fakeapp' => ['index.php?page=fakeapp', 'Fake App'],
         'creator' => ['index.php?page=creator', 'Creator'],
     ];
     echo '<header class="glass-nav"><nav class="nav-inner">';

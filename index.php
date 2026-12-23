@@ -10,6 +10,7 @@ const PAGES = [
     'creator'   => ['file' => 'creator.php',   'title' => 'Creator — Restrip'],
     'dashboard' => ['file' => 'dashboard.php', 'title' => 'Dashboard Creator — Restrip'],
     'editor'    => ['file' => 'editor.php',    'title' => 'Editor Template — Restrip'],
+    'fakeapp'   => ['file' => 'fakeapp.php',   'title' => 'Fake App Studio — Simulasi iOS'],
 ];
 
 $page = $_GET['page'] ?? 'home';
