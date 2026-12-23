@@ -1,0 +1,29 @@
+.editable-idle {
+  cursor: text;
+  border-radius: 6px;
+  transition: background 0.12s, box-shadow 0.12s;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.editable-idle:hover {
+  background: rgba(245, 88, 144, 0.16);
+  box-shadow: 0 0 0 3px rgba(245, 88, 144, 0.14);
+}
+.editable-idle:focus {
+  outline: none;
+}
+
+.editable-live {
+  width: 100%;
+  border: 1.5px dashed #f55890;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #2b1a24;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  padding: 2px 6px;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(245, 88, 144, 0.18);
+  resize: none;
+}

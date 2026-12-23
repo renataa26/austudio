@@ -1,0 +1,81 @@
+.ref-screen{position:relative;width:100%;height:100%;overflow:hidden;background:#fff;color:#171717;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:15px;line-height:1.35}
+.ref-screen h1,.ref-screen h2,.ref-screen p{margin:0}
+.ref-status-space{height:44px;flex-shrink:0}
+.ref-status{position:absolute;top:0;left:0;right:0;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;z-index:8;font-size:14px;pointer-events:none}
+.ref-status span,.ref-actions,.ref-row,.ref-header,.ref-compose,.ref-story-head,.ref-profile-actions{display:flex;align-items:center;gap:10px}
+.ref-header{height:49px;padding:0 13px;border-bottom:1px solid #e4e4e4;justify-content:space-between}
+.ref-header strong{flex:1;text-align:center;font-size:17px}
+.ref-header>span{min-width:24px;text-align:right}
+.ref-pad{padding:15px}
+.ref-row{padding:10px 12px;min-height:54px}
+.ref-row small,.ref-profile small,.ref-notices small,.ref-spotify small,.ref-grow small{display:block;color:#737373;font-size:12px}
+.ref-grow{flex:1;min-width:0}
+.ref-avatar{position:relative;display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;background:#e4e4e7;color:#92929a;overflow:hidden}
+.ref-avatar img,.ref-picture img{width:100%;height:100%;object-fit:cover}
+.ref-follow{border-radius:8px;padding:6px 15px;background:#168afa;color:white;font-size:13px;font-weight:600}
+.ref-search{display:flex;gap:8px;align-items:center;background:#f0f1f3;border-radius:12px;padding:10px 13px;margin:10px 12px;color:#666}
+.ref-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.ref-picture{position:relative;overflow:hidden;aspect-ratio:4/3;background:#a6d9ee}
+.ref-land{display:block;width:100%;height:100%}
+.ref-grid .ref-picture{aspect-ratio:1}
+.ref-feature{margin:12px 0;overflow:hidden;border-radius:5px}
+.ref-actions{padding:12px 0;gap:16px}
+.ref-poll>div,.ref-bank-card,.ref-streak{padding:12px;border-radius:12px;background:#f1f1f3;margin:8px 0}
+.ref-camera,.ref-wall,.ref-full-story{position:absolute;inset:0;background:#111;color:white}
+.ref-camera{padding-top:44px}
+.ref-camera-view{position:relative;height:65%;margin-top:12px}
+.ref-camera-view>.ref-picture,.ref-wall>.ref-picture,.ref-full-story>.ref-picture{width:100%;height:100%;aspect-ratio:auto}
+.ref-selfie{position:absolute;top:12px;left:12px;width:29%;height:25%;border:2px solid #fff;border-radius:12px;overflow:hidden}
+.ref-selfie .ref-picture{height:100%}
+.ref-camera-controls{display:flex;align-items:center;justify-content:space-around;padding:19px}
+.ref-camera-controls i{width:62px;height:62px;border:4px solid white;border-radius:50%;background:white;box-shadow:inset 0 0 0 3px #222}
+.ref-camera-modes{text-align:center;font-size:11px;color:#ddd}
+.ref-camera-modes b{color:#ffcc35}
+.ref-wall-content,.ref-story-head,.ref-story-text,.ref-call-info{position:absolute;z-index:2}
+.ref-wall-content{top:14%;width:100%;text-align:center;text-shadow:0 1px 5px #555}
+.ref-wall-content h1{font-size:72px;font-weight:300;letter-spacing:-4px}
+.ref-app-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin:35px 12px;text-shadow:0 1px 3px #333}
+.ref-app-grid>div{display:grid;justify-items:center;gap:4px;font-size:11px}
+.ref-notices{margin:40px 15px;text-align:left}
+.ref-notices>div{display:flex;gap:9px;padding:10px;background:#ffffffc9;color:#222;border-radius:16px;margin:5px 0}
+.ref-profile{text-align:center;padding:22px 12px}
+.ref-profile>.ref-avatar{width:82px;height:82px}
+.ref-profile h2{margin:8px 0 0}
+.ref-profile-actions{justify-content:center;margin-top:12px}
+.ref-profile-actions svg{background:#eee;border-radius:50%;padding:9px;width:38px;height:38px}
+.ref-chat-bubble{display:table;background:#e8e8ed;border-radius:17px;padding:10px 14px;margin:10px 0;max-width:85%}
+.ref-compose{position:absolute;bottom:20px;left:12px;right:12px;border:1px solid #ddd;border-radius:22px;padding:9px 12px;background:#fff;color:#777}
+.ref-compose span{flex:1}
+.ref-story-head{top:55px;left:14px;right:14px;color:white}
+.ref-story-head svg{margin-left:auto}
+.ref-story-text{top:45%;left:10%;right:10%;text-align:center;color:white;text-shadow:0 1px 5px #222}
+.ref-google{text-align:center;font-size:36px;font-weight:600;color:#4285f4;margin:20px}
+.ref-bank-head{background:#0057ad;color:white;padding:15px;font-size:22px;font-weight:700}
+.ref-bank-card{background:#e3efff;color:#034a95;padding:20px}
+.ref-spotify{background:linear-gradient(#398456,#151515 43%);color:white;height:100%;padding:15px}
+.ref-album{width:62%;margin:0 auto 14px;box-shadow:0 5px 20px #2228}
+.ref-album .ref-picture{aspect-ratio:1}
+.ref-play{display:grid;place-items:center;border-radius:50%;background:#1ed760;color:#111;width:38px;height:38px}
+.ref-call-info{bottom:12%;width:100%;text-align:center;color:white;text-shadow:0 1px 4px #444}
+.ref-call-info>div{display:flex;justify-content:center;gap:22px;margin-top:20px}
+.ref-brand{display:inline-flex;align-items:center;justify-content:center;border-radius:25%;color:white;font-weight:700;flex-shrink:0}
+.ref-discord{background:#36393f;color:#f1f1f1}
+.ref-spotify .ref-row small{color:#aaa}
+
+.ref-discord-card{margin:12px;background:#232428;border-radius:12px;overflow:hidden;color:#f2f3f5}
+.ref-profile-banner{height:105px;background:linear-gradient(120deg,#7977d8,#b7a1e8)}
+.ref-discord-body{padding:16px;position:relative}
+.ref-discord-body>.ref-avatar{width:76px;height:76px;margin-top:-53px;border:5px solid #232428}
+.ref-discord-body h2,.ref-x-body h2{margin:5px 0}
+.ref-discord-body p,.ref-x-body p{margin:12px 0}
+.ref-discord-body hr{border:0;border-top:1px solid #45464c;margin:14px 0}
+.ref-tags,.ref-x-counts{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.ref-tags span{background:#42434b;border-radius:5px;padding:4px 8px}
+.ref-x-banner .ref-picture{height:125px;aspect-ratio:auto}
+.ref-x-body{padding:12px;position:relative}
+.ref-x-body>.ref-avatar{width:74px;height:74px;margin-top:-48px;border:3px solid white;vertical-align:top}
+.ref-x-edit{float:right;border:1px solid #aaa;border-radius:20px;padding:6px 12px;font-weight:600}
+.ref-tabs{padding:12px 8px;border-bottom:1px solid #ddd;text-align:center;font-weight:600;font-size:13px}
+.ref-activity-row{padding:12px 0;border-bottom:1px solid #eee}
+.ref-activity-row>.ref-picture{width:40px;height:40px;border-radius:5px;flex-shrink:0}
+.ref-compose-inline{border-top:1px solid #ddd;display:flex;align-items:center;gap:10px;padding-top:12px;color:#777}
