@@ -669,7 +669,8 @@ export function DisplayPanel({ s, update }: { s: Scene; update: (fn: (d: Scene) 
             </>
           )}
           <div className="fk-sep" />
-          <ImageField label="Chat wallpaper" value={d.wallpaper} onChange={(v) => set({ wallpaper: v })} />
+          <div className="fk-hint">Wallpaper, bubble colors and font size are saved per platform ({t.name}) — switching platform keeps the others untouched.</div>
+          <ImageField label={`Chat wallpaper · ${t.name}`} value={d.wallpaper} onChange={(v) => set({ wallpaper: v })} />
           <div>
             <span className="fk-label">Wallpaper dim ({d.wallpaperDim}%)</span>
             <input type="range" min={0} max={90} value={d.wallpaperDim} onChange={(e) => set({ wallpaperDim: +e.target.value })} style={{ width: '100%', accentColor: 'var(--accent)' }} />

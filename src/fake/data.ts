@@ -96,6 +96,11 @@ export interface Scene {
   display: {
     outColor: string; inColor: string; wallpaper?: string;
     dark: boolean; showColors: boolean; fontSize: number; bubbleRadius: number; wallpaperDim: number;
+    /** wallpaper, warna, ukuran font per platform — pindah platform tidak menimpa milik platform lain */
+    perPlatform?: Partial<Record<PlatformId, {
+      wallpaper?: string; outColor: string; inColor: string; showColors: boolean;
+      fontSize: number; bubbleRadius: number; wallpaperDim: number; dark?: boolean;
+    }>>;
   };
   status: {
     clock: string; battery: number; carrier: string;
@@ -289,8 +294,8 @@ export const PLATFORMS: { id: PlatformId; name: string; short: string; color: st
  * punya story terpisah, dsb.
  */
 export const FORMATS_BY_PLATFORM: Record<PlatformId, FormatId[]> = {
-  whatsapp: ['chat', 'story', 'comments', 'inbox', 'activity', 'profile', 'screens'],
-  imessage: ['chat', 'inbox', 'screens', 'profile'],
+  whatsapp: ['chat', 'story', 'inbox', 'activity', 'profile', 'screens'],
+  imessage: ['chat', 'inbox', 'screens'],
   instagram: ['chat', 'post', 'comments', 'story', 'feed', 'activity', 'profile', 'screens'],
   tiktok: ['chat', 'post', 'comments', 'feed', 'activity', 'profile', 'screens'],
   messenger: ['chat', 'inbox', 'story', 'activity', 'profile', 'screens'],
@@ -307,6 +312,20 @@ export const FORMATS_BY_PLATFORM: Record<PlatformId, FormatId[]> = {
   wechat: ['chat', 'inbox', 'story', 'profile', 'screens'],
   pinterest: ['comments', 'feed', 'profile', 'screens'],
 };
+
+/** Nama format yang mengikuti istilah aplikasi aslinya (mis. WhatsApp = Status, bukan Story). */
+export const FORMAT_NAME_OVERRIDE: Partial<Record<PlatformId, Partial<Record<FormatId, string>>>> = {
+  whatsapp: { story: 'Status', activity: 'Calls & activity' },
+  imessage: { inbox: 'Messages' },
+  telegram: { story: 'Stories', inbox: 'Chats' },
+  snapchat: { story: 'Story', inbox: 'Chat' },
+  linkedin: { inbox: 'Messaging' },
+};
+
+export function formatName(platform: PlatformId, f: FormatId): string {
+  const base = FORMATS.find((x) => x.id === f)?.name ?? f;
+  return FORMAT_NAME_OVERRIDE[platform]?.[f] ?? base;
+}
 
 export const FORMATS: { id: FormatId; name: string; desc: string }[] = [
   { id: 'chat', name: 'Chat', desc: 'Direct messages & group chats' },
@@ -383,7 +402,7 @@ export function defaultScene(format: FormatId = 'chat', platform: PlatformId = '
       { id: uid(), name: 'Priya Nair', handle: 'priya.cuts', text: 'Weekend project: rebuilt my whole timeline preset from scratch.', likes: 318, comments: 27, time: '8h' },
     ],
     screens: { kind: 'lock', clock: '9:41', date: 'Tuesday, December 24', apps: ['Messages', 'Camera', 'Music', 'Photos', 'Notes', 'Settings', 'Maps', 'Mail'] },
-    display: { outColor: '', inColor: '', dark: false, showColors: true, fontSize: 15, bubbleRadius: 0, wallpaperDim: 28 },
+    display: { outColor: '', inColor: '', dark: false, showColors: true, fontSize: 15, bubbleRadius: 0, wallpaperDim: 28, perPlatform: {} },
     status: { clock: '09:41', battery: 82, carrier: 'Carrier', network: '5G', wifi: true, show: true, signal: 4 },
     device: { kind: 'iphone', model: 'iPhone 16 Pro' },
   };

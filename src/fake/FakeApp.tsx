@@ -31,6 +31,7 @@ function normalizeScene(partial: Partial<Scene>): Scene {
   const base = defaultScene(partial.format || 'chat', partial.platform || 'whatsapp');
   const s: Scene = { ...base, ...partial } as Scene;
   s.display = { ...base.display, ...(partial.display || {}) };
+  s.display.perPlatform = { ...(s.display.perPlatform || {}) };
   s.status = { ...base.status, ...(partial.status || {}) };
   s.device = { ...base.device, ...(partial.device || {}) };
   s.profile = { ...base.profile, ...(partial.profile || {}) } as Scene['profile'];
@@ -159,12 +160,28 @@ export default function FakeApp() {
   };
   const setPlatform = (p: PlatformId) => {
     update((d) => {
+      if (d.platform === p) return;
       const t = THEMES[p];
+      // simpan tampilan platform lama supaya tidak menimpa pengaturan platform lain
+      (d.display.perPlatform ||= {})[d.platform] = {
+        wallpaper: d.display.wallpaper, outColor: d.display.outColor, inColor: d.display.inColor,
+        showColors: d.display.showColors, fontSize: d.display.fontSize,
+        bubbleRadius: d.display.bubbleRadius, wallpaperDim: d.display.wallpaperDim, dark: d.display.dark,
+      };
       d.platform = p;
       const allowed = FORMATS_BY_PLATFORM[p] || [];
       if (!allowed.includes(d.format)) d.format = allowed[0] || 'chat';
-      d.display.dark = t.dark || d.format === 'story' || d.format === 'screens';
-      d.display.outColor = ''; d.display.inColor = '';
+      const saved = d.display.perPlatform[p];
+      if (saved) {
+        d.display.wallpaper = saved.wallpaper; d.display.outColor = saved.outColor; d.display.inColor = saved.inColor;
+        d.display.showColors = saved.showColors; d.display.fontSize = saved.fontSize;
+        d.display.bubbleRadius = saved.bubbleRadius; d.display.wallpaperDim = saved.wallpaperDim;
+        d.display.dark = saved.dark ?? (t.dark || d.format === 'story' || d.format === 'screens');
+      } else {
+        d.display.wallpaper = undefined; d.display.outColor = ''; d.display.inColor = '';
+        d.display.showColors = true; d.display.fontSize = 15; d.display.bubbleRadius = 0; d.display.wallpaperDim = 28;
+        d.display.dark = t.dark || d.format === 'story' || d.format === 'screens';
+      }
     });
     setPlatformOpen(false);
   };
