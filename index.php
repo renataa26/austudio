@@ -1,4 +1,4 @@
 <?php
-// Buka aplikasi AU Studio yang dibangun oleh Vite.
-header('Location: dist/', true, 302);
+// ReFake Studio (versi baru). Versi lama AU Studio tetap di dist/index.html.
+header('Location: dist/fake.html', true, 302);
 exit;
