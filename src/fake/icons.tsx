@@ -56,6 +56,13 @@ const PATHS: Record<string, ReactNode> = {
   crop: <path d="M6 3v15a1 1 0 001 1h14M3 6h14a1 1 0 011 1v14" />,
   layers: <><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 13l9 5 9-5" /></>,
   settings: <><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5l2.6-1.5M17.2 9l2.6-1.5" /></>,
+  pin: <><path d="M9 4h6l-1 6 3 3H7l3-3z" /><path d="M12 13v7" /></>,
+  chevronRight: <path d="M9 5l7 7-7 7" />,
+  archive: <><rect x="3" y="4" width="18" height="5" rx="1.5" /><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4" /></>,
+  mute: <><path d="M4 9v6h4l5 4V5L8 9z" /><path d="M17 9l4 6M21 9l-4 6" /></>,
+  compose: <><path d="M4 20h4l11-11-4-4L4 16z" /><path d="M14 5l4 4" /></>,
+  cameraFlip: <><rect x="3" y="6" width="18" height="13" rx="3" /><circle cx="12" cy="12.5" r="3.4" /><path d="M8 6l1.5-2h5L16 6" /></>,
+  phoneOff: <><path d="M6 3h3l2 5-2 1a11 11 0 005 5l1-2 5 2v3a2 2 0 01-2 2A16 16 0 014 5a2 2 0 012-2z" /><path d="M3 3l18 18" /></>,
 };
 
 export function Icon({ name, size = 20, strokeWidth = 1.7, className, style }: {

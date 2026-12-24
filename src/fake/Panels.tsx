@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { THEMES, PLATFORMS, defaultScene, uid } from './data';
+import { THEMES, PLATFORMS, defaultScene, formatName, uid } from './data';
 import type { Cmt, FeedItem, InboxItem, Msg, Notif, Scene } from './data';
 import { Icon } from './icons';
 import { BrandLogo } from './BrandLogo';
@@ -770,7 +770,7 @@ export function SettingsPanel({ s, update, onReset }: { s: Scene; update: (fn: (
 /* ------------------------------------------------------------------ */
 
 export function formatLabel(s: Scene) {
-  return `${THEMES[s.platform].name} ${s.format === 'screens' ? 'Screens' : s.format.charAt(0).toUpperCase() + s.format.slice(1)}`;
+  return `${THEMES[s.platform].name} ${formatName(s.platform, s.format)}`;
 }
 
 export { defaultScene };

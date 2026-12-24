@@ -5,7 +5,7 @@ export type PlatformId =
   | 'telegram' | 'discord' | 'facebook' | 'snapchat' | 'youtube' | 'threads'
   | 'linkedin' | 'spotify' | 'line' | 'wechat' | 'pinterest';
 
-export type FormatId = 'chat' | 'group' | 'comments' | 'story' | 'post' | 'feed' | 'activity' | 'inbox' | 'calls' | 'contacts' | 'profile' | 'screens';
+export type FormatId = 'chat' | 'group' | 'comments' | 'story' | 'post' | 'feed' | 'activity' | 'inbox' | 'calls' | 'videoCall' | 'contacts' | 'profile' | 'screens';
 
 export interface Msg {
   id: string;
@@ -109,6 +109,8 @@ export interface Scene {
     network: '5G' | 'LTE' | '4G' | 'Wi-Fi' | 'E'; wifi: boolean; show: boolean; signal: number;
   };
   device: { kind: 'iphone' | 'android'; model: string };
+  /** layar VC WhatsApp: 2 gambar (orang di seberang + kamera sendiri) */
+  videoCall: { otherPhoto?: string; myPhoto?: string; duration: string; encrypted: boolean; show: boolean };
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
@@ -296,7 +298,7 @@ export const PLATFORMS: { id: PlatformId; name: string; short: string; color: st
  * punya story terpisah, dsb.
  */
 export const FORMATS_BY_PLATFORM: Record<PlatformId, FormatId[]> = {
-  whatsapp: ['chat', 'group', 'story', 'inbox', 'calls', 'contacts', 'profile', 'screens'],
+  whatsapp: ['chat', 'group', 'story', 'inbox', 'calls', 'videoCall', 'contacts', 'profile', 'screens'],
   imessage: ['chat', 'inbox', 'screens'],
   instagram: ['chat', 'post', 'comments', 'story', 'feed', 'activity', 'profile', 'screens'],
   tiktok: ['chat', 'post', 'comments', 'feed', 'activity', 'profile', 'screens'],
@@ -317,7 +319,7 @@ export const FORMATS_BY_PLATFORM: Record<PlatformId, FormatId[]> = {
 
 /** Nama format yang mengikuti istilah aplikasi aslinya (mis. WhatsApp = Status, bukan Story). */
 export const FORMAT_NAME_OVERRIDE: Partial<Record<PlatformId, Partial<Record<FormatId, string>>>> = {
-  whatsapp: { story: 'Status', calls: 'Calls', contacts: 'Contacts', group: 'Group chat' },
+  whatsapp: { story: 'Status', calls: 'Calls', videoCall: 'Video call (VC)', contacts: 'Contacts', group: 'Group chat' },
   imessage: { inbox: 'Messages' },
   telegram: { story: 'Stories', inbox: 'Chats' },
   snapchat: { story: 'Story', inbox: 'Chat' },
@@ -333,6 +335,7 @@ export const FORMATS: { id: FormatId; name: string; desc: string }[] = [
   { id: 'chat', name: 'Chat', desc: 'Direct messages & group chats' },
   { id: 'group', name: 'Group chat', desc: 'Group conversation with sender names' },
   { id: 'calls', name: 'Calls', desc: 'Call history with incoming/outgoing/missed' },
+  { id: 'videoCall', name: 'Video call', desc: 'Full-screen video call with picture-in-picture' },
   { id: 'contacts', name: 'Contacts', desc: 'Contact list with avatars and numbers' },
   { id: 'comments', name: 'Comments', desc: 'Comment threads with replies' },
   { id: 'story', name: 'Story', desc: 'Full-screen story & status' },
@@ -394,7 +397,7 @@ export function defaultScene(format: FormatId = 'chat', platform: PlatformId = '
       { id: uid(), name: 'Production', preview: 'Call starts in 10 minutes', time: 'Monday', muted: true },
     ],
     calls: [
-      { id: uid(), name: 'Maya Rivera', dir: 'outgoing', video: false, time: 'Today, 09:12', dur: '12:04' },
+      { id: uid(), name: 'Maya Rivera', dir: 'outgoing', video: true, time: 'Today, 09:12', dur: '12:04' },
       { id: uid(), name: 'Maya Rivera', dir: 'incoming', video: true, time: 'Yesterday, 21:40', dur: '4:38' },
       { id: uid(), name: 'Design Crew', dir: 'missed', video: false, time: 'Yesterday, 18:02', dur: 'Missed' },
       { id: uid(), name: 'Jonas Keller', dir: 'outgoing', video: true, time: 'Monday, 14:20', dur: '26:11' },
@@ -425,6 +428,7 @@ export function defaultScene(format: FormatId = 'chat', platform: PlatformId = '
     display: { outColor: '', inColor: '', dark: false, showColors: true, fontSize: 15, bubbleRadius: 0, wallpaperDim: 28, perPlatform: {} },
     status: { clock: '09:41', battery: 82, carrier: 'Carrier', network: '5G', wifi: true, show: true, signal: 4 },
     device: { kind: 'iphone', model: 'iPhone 16 Pro' },
+    videoCall: { duration: '00:42', encrypted: true, show: true },
   };
 }
 
@@ -591,6 +595,16 @@ export const PRESETS: Preset[] = [
   {
     id: 'tt-activity', name: 'Activity burst', platform: 'tiktok', format: 'activity', tag: 'Activity', seed: 16,
     desc: 'Notifications for likes, comments, follows, and mentions.',
+    apply: (s) => {},
+  },
+  {
+    id: 'wa-video-call', name: 'WhatsApp video call', platform: 'whatsapp', format: 'videoCall', tag: 'Video call', seed: 18,
+    desc: 'Full-screen WhatsApp video call with a picture-in-picture self view and call controls.',
+    apply: (s) => { s.contact.name = 'Maya Rivera'; s.videoCall.duration = '00:42'; },
+  },
+  {
+    id: 'wa-chats', name: 'WhatsApp chat list', platform: 'whatsapp', format: 'inbox', tag: 'Chats', seed: 19,
+    desc: 'WhatsApp iOS chat list with archived row, unread badges, muted icon and Updates tab.',
     apply: (s) => {},
   },
   {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
 import {
-  FORMATS, FORMATS_BY_PLATFORM, MODELS, PLATFORMS, PRESETS, THEMES, defaultScene, deviceSize, uid,
+  FORMATS, FORMATS_BY_PLATFORM, MODELS, PLATFORMS, PRESETS, THEMES, defaultScene, deviceSize, formatName, uid,
 } from './data';
 import type { FormatId, PlatformId, Scene } from './data';
 import { Device, ScreenContent } from './Screens';
@@ -19,10 +19,12 @@ const LS_USER =  'refake-users-v1';
 const LS_SESSION =  'refake-session-v1';
 const LS_THEME =  'refake-theme';
 const LS_EXPORTS =  'refake-exports-v1';
+const LS_CHARACTERS = 'refake-characters-v1';
 
-type Tab = 'editor' | 'projects' | 'gallery' | 'exports';
+type Tab = 'editor' | 'projects' | 'characters' | 'gallery' | 'exports';
 
 interface ProjectRec { id: string; name: string; updated: number; scene: Scene }
+interface CharacterRec { id: string; name: string; handle: string; bio: string; avatar?: string; verified: boolean }
 interface UserRec { email: string; name: string; pass: string }
 interface ExportRec { id: string; name: string; at: number; image: string; w: number; h: number }
 
@@ -96,15 +98,45 @@ export default function FakeApp() {
     const list = read<ExportRec[]>(LS_EXPORTS, []);
     return list.map((e) => ({ ...e, at: e.at || Date.now() }));
   });
+  const [characters, setCharacters] = useState<CharacterRec[]>(() => read<CharacterRec[]>(LS_CHARACTERS, []));
+  const [characterDraft, setCharacterDraft] = useState<Omit<CharacterRec, 'id'>>({ name: '', handle: '', bio: '', verified: false });
+  const [editingCharacter, setEditingCharacter] = useState<string | null>(null);
+  const [selectedCharacter, setSelectedCharacter] = useState('');
+  const [characterTarget, setCharacterTarget] = useState<'contact' | 'me'>('contact');
 
   useEffect(() => { write(LS_SCENE, scene); }, [scene]);
   useEffect(() => { write(LS_PROJECTS, projects); }, [projects]);
+  useEffect(() => { write(LS_CHARACTERS, characters); }, [characters]);
   useEffect(() => { write(LS_USER, users); }, [users]);
   useEffect(() => { write(LS_SESSION, session); }, [session]);
 
   const update = useCallback((fn: (d: Scene) => void) => {
     setScene((prev) => { const next = structuredClone(prev); fn(next); return next; });
   }, []);
+
+  const saveCharacter = () => {
+    const name = characterDraft.name.trim();
+    if (!name) { showToast('Enter a character name'); return; }
+    const rec: CharacterRec = { ...characterDraft, name, id: editingCharacter || uid() };
+    setCharacters((list) => editingCharacter ? list.map((c) => c.id === editingCharacter ? rec : c) : [rec, ...list]);
+    setEditingCharacter(null);
+    setCharacterDraft({ name: '', handle: '', bio: '', verified: false });
+    showToast(editingCharacter ? 'Character updated' : 'Character added');
+  };
+  const editCharacter = (c: CharacterRec) => {
+    setEditingCharacter(c.id);
+    setCharacterDraft({ name: c.name, handle: c.handle, bio: c.bio, avatar: c.avatar, verified: c.verified });
+  };
+  const applyCharacter = (id = selectedCharacter) => {
+    const c = characters.find((item) => item.id === id);
+    if (!c) { showToast('Create a character first'); return; }
+    update((d) => {
+      d.profile = { ...d.profile, name: c.name, handle: c.handle, bio: c.bio, avatar: c.avatar || d.profile.avatar };
+      if (characterTarget === 'contact') d.contact = { ...d.contact, name: c.name, handle: c.handle, sub: c.bio, avatar: c.avatar || d.contact.avatar, verified: c.verified };
+      else d.me = { ...d.me, name: c.name, handle: c.handle, avatar: c.avatar || d.me.avatar };
+    });
+    showToast(`${c.name} applied to ${characterTarget === 'contact' ? 'other person' : 'you'}`);
+  };
 
   /* ---------------- url params ---------------- */
   useEffect(() => {
@@ -461,10 +493,11 @@ export default function FakeApp() {
           <small>Studio</small>
         </div>
         <nav className="fk-tabs">
-          {([['editor', 'Editor'], ['projects', 'Projects'], ['gallery', 'Gallery'], ['exports', 'Exports']] as [Tab, string][]).map(([id, label]) => (
+          {([['editor', 'Editor'], ['projects', 'Projects'], ['characters', 'Characters'], ['gallery', 'Gallery'], ['exports', 'Exports']] as [Tab, string][]).map(([id, label]) => (
             <button key={id} className={`fk-tab ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>
               {label}
               {id === 'projects' && projects.length > 0 && <span className="badge">{projects.length}</span>}
+              {id === 'characters' && characters.length > 0 && <span className="badge">{characters.length}</span>}
               {id === 'exports' && exportsList.length > 0 && <span className="badge">{exportsList.length}</span>}
             </button>
           ))}
@@ -496,7 +529,7 @@ export default function FakeApp() {
                 <div className="fk-drop">
                   <button className="fk-drop-btn" onClick={(e) => { e.stopPropagation(); setFormatOpen((v) => !v); setPlatformOpen(false); }}>
                     <span style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--accent-soft)', color: 'var(--accent)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name="layers" size={17} /></span>
-                    <span className="grow"><span className="k">Format</span><span className="v">{format.name}</span></span>
+                    <span className="grow"><span className="k">Format</span><span className="v">{formatName(scene.platform, scene.format)}</span></span>
                     <Icon name="down" size={15} style={{ color: 'var(--text-3)' }} />
                   </button>
                   {formatOpen && (
@@ -505,7 +538,7 @@ export default function FakeApp() {
                       {formatsFor(scene.platform).map((f) => (
                         <button key={f.id} className={`fk-menu-item ${f.id === scene.format ? 'on' : ''}`} onClick={() => setFormat(f.id)}>
                           <Icon name="file" size={15} />
-                          <span style={{ flex: 1 }}>{f.name}<small>{f.desc}</small></span>
+                          <span style={{ flex: 1 }}>{formatName(scene.platform, f.id)}<small>{f.desc}</small></span>
                           {f.id === scene.format && <Icon name="check" size={15} />}
                         </button>
                       ))}
@@ -542,7 +575,26 @@ export default function FakeApp() {
             </div>
 
             <div className="fk-side-scroll">
-              {section === 'content' && contentPanel}
+              {section === 'content' && <>
+                {contentPanel}
+                <div className="fk-card" style={{ marginTop: 12 }}>
+                  <div className="fk-card-title"><h3><Icon name="user" size={15} /> Character library</h3></div>
+                  <p className="fk-hint" style={{ margin: '0 0 10px' }}>Reuse a saved character in any platform or format.</p>
+                  {characters.length ? <>
+                    <label className="fk-label">Character</label>
+                    <select className="fk-input" value={selectedCharacter} onChange={(e) => setSelectedCharacter(e.target.value)}>
+                      <option value="">Choose a character</option>
+                      {characters.map((c) => <option key={c.id} value={c.id}>{c.name}{c.handle ? ` · ${c.handle}` : ''}</option>)}
+                    </select>
+                    <label className="fk-label" style={{ marginTop: 9 }}>Apply as</label>
+                    <select className="fk-input" value={characterTarget} onChange={(e) => setCharacterTarget(e.target.value as 'contact' | 'me')}>
+                      <option value="contact">Other person / profile shown</option><option value="me">You / current account</option>
+                    </select>
+                    <button className="fk-btn primary" style={{ width: '100%', marginTop: 10 }} onClick={() => applyCharacter()} disabled={!selectedCharacter}>Apply character</button>
+                  </> : <p className="fk-hint">No saved characters yet. Create one to reuse it here.</p>}
+                  <button className="fk-btn sm" style={{ marginTop: 8 }} onClick={() => setTab('characters')}><Icon name="plus" size={14} /> Manage characters</button>
+                </div>
+              </>}
               {section === 'display' && <DisplayPanel s={scene} update={update} />}
               {section === 'status' && <StatusPanel s={scene} update={update} />}
               {section === 'settings' && (
@@ -672,6 +724,44 @@ export default function FakeApp() {
       )}
 
       {/* ---------------- gallery tab ---------------- */}
+      {tab === 'characters' && (
+        <div style={{ flex: 1, overflowY: 'auto', padding: '26px 30px' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
+            <div><div className="fk-sec-k">Reusable library</div><h2 className="fk-sec-h" style={{ margin: '6px 0 0' }}>Characters</h2><p className="fk-hint" style={{ margin: '6px 0 0' }}>Create profiles once, then apply them in any generator.</p></div>
+            <button className="fk-btn" onClick={() => { setEditingCharacter(null); setCharacterDraft({ name: '', handle: '', bio: '', verified: false }); }}><Icon name="plus" size={15} /> New character</button>
+          </div>
+          <div className="fk-grid-3" style={{ alignItems: 'start' }}>
+            <div className="fk-card" style={{ padding: 18 }}>
+              <div className="fk-card-title"><h3>{editingCharacter ? 'Edit character' : 'Create character'}</h3></div>
+              <label className="fk-label">Name</label><input className="fk-input" value={characterDraft.name} onChange={(e) => setCharacterDraft({ ...characterDraft, name: e.target.value })} placeholder="Character name" />
+              <label className="fk-label" style={{ marginTop: 10 }}>Handle</label><input className="fk-input" value={characterDraft.handle} onChange={(e) => setCharacterDraft({ ...characterDraft, handle: e.target.value })} placeholder="@username" />
+              <label className="fk-label" style={{ marginTop: 10 }}>Bio / status</label><textarea className="fk-input" value={characterDraft.bio} onChange={(e) => setCharacterDraft({ ...characterDraft, bio: e.target.value })} placeholder="Short bio or status" rows={3} />
+              <label className="fk-label" style={{ marginTop: 10 }}>Avatar</label>
+              <div className="fk-row" style={{ gap: 10 }}>
+                {characterDraft.avatar && <img src={characterDraft.avatar} alt="Character avatar" style={{ width: 42, height: 42, objectFit: 'cover', borderRadius: '50%' }} />}
+                <label className="fk-btn sm" style={{ cursor: 'pointer' }}><Icon name="image" size={14} /> Choose photo<input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const reader = new FileReader(); reader.onload = () => setCharacterDraft((d) => ({ ...d, avatar: String(reader.result) })); reader.readAsDataURL(f); }} /></label>
+                {characterDraft.avatar && <button className="fk-btn sm ghost" onClick={() => setCharacterDraft({ ...characterDraft, avatar: undefined })}>Remove</button>}
+              </div>
+              <label className="fk-row" style={{ gap: 8, margin: '13px 0' }}><input type="checkbox" checked={characterDraft.verified} onChange={(e) => setCharacterDraft({ ...characterDraft, verified: e.target.checked })} /> Verified badge</label>
+              <div className="fk-row"><button className="fk-btn primary" onClick={saveCharacter}><Icon name="save" size={14} /> {editingCharacter ? 'Save changes' : 'Save character'}</button>{editingCharacter && <button className="fk-btn sm ghost" onClick={() => { setEditingCharacter(null); setCharacterDraft({ name: '', handle: '', bio: '', verified: false }); }}>Cancel</button>}</div>
+            </div>
+            {characters.map((c) => <div className="fk-card" key={c.id} style={{ padding: 18 }}>
+              <div className="fk-row" style={{ alignItems: 'center', gap: 12 }}>
+                {c.avatar ? <img src={c.avatar} alt="" style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: '50%' }} /> : <div className="fk-ava" style={{ width: 48, height: 48 }}>{c.name.slice(0, 1).toUpperCase()}</div>}
+                <div><strong>{c.name}{c.verified ? ' ✓' : ''}</strong><div className="fk-hint">{c.handle || 'No handle'}</div></div>
+              </div>
+              {c.bio && <p className="fk-hint" style={{ margin: '12px 0' }}>{c.bio}</p>}
+              <div className="fk-row" style={{ flexWrap: 'wrap', gap: 7 }}>
+                <button className="fk-btn sm primary" onClick={() => { setSelectedCharacter(c.id); setCharacterTarget('contact'); setTab('editor'); showToast(`${c.name} ready to apply in the editor`); }}><Icon name="edit" size={14} /> Use in editor</button>
+                <button className="fk-btn sm" onClick={() => editCharacter(c)}><Icon name="edit" size={14} /> Edit</button>
+                <button className="fk-btn sm ghost danger" onClick={() => { setCharacters((list) => list.filter((x) => x.id !== c.id)); if (selectedCharacter === c.id) setSelectedCharacter(''); }}><Icon name="trash" size={14} /> Delete</button>
+              </div>
+            </div>)}
+          </div>
+          {!characters.length && <p className="fk-hint" style={{ marginTop: 14 }}>Saved characters are stored in this browser and available across all platforms.</p>}
+        </div>
+      )}
+
       {tab === 'gallery' && (
         <div style={{ flex: 1, overflowY: 'auto', padding: '26px 30px' }}>
           <div className="fk-sec-k">Gallery</div>

@@ -4,6 +4,7 @@ import { THEMES, deviceSize } from './data';
 import type { Cmt, Msg, Scene, Theme } from './data';
 import { Icon, SignalBars, WifiGlyph, BatteryGlyph } from './icons';
 import { AppProfileScreen } from './Profiles';
+import { WhatsAppChats, CallsScreen, VideoCallScreen, ContactsScreen, ImessageInbox, GenericInbox } from './Inboxes';
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -82,8 +83,8 @@ export function PhoneStatusBar({ c, iconColor }: { c: Ctx; iconColor: string }) 
     <div className={`sb ${android ? 'android' : ''}`} style={{ color: iconColor }}>
       <span>{s.clock}</span>
       <span className="right">
-        {android && <span className="net">{s.network}</span>}
-        {!android && s.carrier && <span className="net" style={{ fontSize: 11.5 }}>{s.carrier}</span>}
+        {android && s.carrier && <span className="net" style={{ fontWeight: 500 }}>{s.carrier}</span>}
+        <span className="net" style={{ fontSize: android ? 10.5 : 11.5 }}>{s.wifi && s.network === 'Wi-Fi' ? 'Wi-Fi' : s.network}</span>
         <SignalBars color={iconColor} level={s.signal} />
         {s.wifi && <WifiGlyph color={iconColor} />}
         <BatteryGlyph pct={s.battery} color={iconColor} />
@@ -180,7 +181,7 @@ function Bubble({ c, m, selected, onSelect, sender }: { c: Ctx; m: Msg; selected
   );
 }
 
-function ChatComposer({ c }: { c: Ctx }) {
+function ChatComposer({ c, wallpaper }: { c: Ctx; wallpaper: boolean }) {
   const { t } = c;
   const dark = c.dark;
   if (t.headerStyle === 'discord') {
@@ -196,7 +197,7 @@ function ChatComposer({ c }: { c: Ctx }) {
     const wiBg = dark ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.055)';
     const tx = dark ? '#e9edef' : '#111b21';
     return (
-      <div className="ch-comp" style={{ background: dark ? '#1f2c33' : '#f0f2f2', paddingBottom: 26 }}>
+      <div className="ch-comp" style={{ background: wallpaper ? 'transparent' : dark ? '#1f2c33' : '#f0f2f2', paddingBottom: 26, position: 'relative', zIndex: 1 }}>
         <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#25d366', color: '#fff' }}>
           <Icon name="plus" size={24} strokeWidth={2.4} />
         </span>
@@ -226,7 +227,7 @@ function ChatComposer({ c }: { c: Ctx }) {
   if (t.id === 'instagram') {
     const tx = dark ? '#f5f5f5' : '#262626';
     return (
-      <div className="ch-comp" style={{ paddingBottom: 26, borderTop: `1px solid ${c.border}`, background: c.chatBg }}>
+      <div className="ch-comp" style={{ paddingBottom: 26, borderTop: `1px solid ${c.border}`, background: wallpaper ? 'transparent' : c.chatBg, position: 'relative', zIndex: 1 }}>
         <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: dark ? '#262626' : '#efefef', color: tx }}>
           <Icon name="plus" size={21} strokeWidth={2.2} />
         </span>
@@ -247,7 +248,7 @@ function ChatComposer({ c }: { c: Ctx }) {
   }
   if (t.id === 'tiktok' || t.id === 'messenger' || t.id === 'discord' || t.id === 'x' || t.id === 'telegram' || t.id === 'facebook' || t.id === 'snapchat' || t.id === 'threads' || t.id === 'linkedin') {
     return (
-      <div className="ch-comp" style={{ paddingBottom: 26, borderTop: `1px solid ${c.border}`, background: c.chatBg }}>
+      <div className="ch-comp" style={{ paddingBottom: 26, borderTop: `1px solid ${c.border}`, background: wallpaper ? 'transparent' : c.chatBg, position: 'relative', zIndex: 1 }}>
         <span className="round" style={{ background: c.accent, color: '#fff' }}>
           <Icon name="plus" size={20} />
         </span>
@@ -284,7 +285,7 @@ export function ChatScreen({ s, selectedMsg, onSelectMsg, group }: { s: Scene; s
   return (
     <div className="screen" style={bgStyle}>
       {showWall && (
-        <div style={{ position: 'absolute', inset: 0 }}>
+        <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
           <img src={showWall} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           <div style={{ position: 'absolute', inset: 0, background: c.dark ? '#000' : '#fff', opacity: (s.display.wallpaperDim ?? 28) / 100 }} />
         </div>
@@ -344,7 +345,7 @@ export function ChatScreen({ s, selectedMsg, onSelectMsg, group }: { s: Scene; s
         )}
       </div>
 
-      <div className="ch-body">
+      <div className="ch-body" style={{ position: 'relative', zIndex: 1, background: 'transparent' }}>
         <div className="ch-date" style={{ background: c.dark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.06)', color: c.dark ? '#e9edef' : '#667781' }}>Today</div>
         {s.messages.map((m, i) => (
           <Bubble
@@ -353,7 +354,7 @@ export function ChatScreen({ s, selectedMsg, onSelectMsg, group }: { s: Scene; s
           />
         ))}
       </div>
-      <ChatComposer c={c} />
+      <ChatComposer c={c} wallpaper={!!showWall} />
     </div>
   );
 }
@@ -577,7 +578,61 @@ export function CommentsScreen({ s }: { s: Scene }) {
 /* Story                                                               */
 /* ------------------------------------------------------------------ */
 
+function WhatsAppStatus({ s }: { s: Scene }) {
+  const c = ctxOf(s);
+  const st = s.story;
+  const owner = s.contact;
+  return (
+    <div className="screen" style={{ color: '#fff', background: '#0b141a' }}>
+      <div style={{ position: 'absolute', inset: 0 }}>
+        {st.photo ? <img src={st.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(160deg,#0f1c24 0%,#31404a 55%,#5d6a5f 100%)', display: 'grid', placeItems: 'center', color: 'rgba(255,255,255,.18)' }}>
+            <Icon name="image" size={54} />
+          </div>
+        )}
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(0,0,0,.5),transparent 24%,transparent 66%,rgba(0,0,0,.55))' }} />
+      </div>
+      <div className="st-wrap">
+        <div style={{ paddingTop: 8 }}>
+          <div className="st-bars">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <i key={i}><b style={{ width: i < st.progress ? '100%' : i === st.progress ? '60%' : '0%' }} /></i>
+            ))}
+          </div>
+          {/* header Status WhatsApp: avatar, nama, waktu, pause & close */}
+          <div className="st-top" style={{ paddingTop: 10, gap: 10 }}>
+            <Avatar src={owner.avatar} name={owner.name} size={34} bg="#25d366" />
+            <div style={{ flex: 1 }}>
+              <div className="nm" style={{ fontSize: 14 }}>{owner.name || owner.handle}</div>
+              <div className="tm" style={{ fontSize: 11 }}>{st.time || 'Just now'}</div>
+            </div>
+            <Icon name="more" size={20} style={{ opacity: .9 }} />
+            <Icon name="close" size={20} style={{ opacity: .9 }} />
+          </div>
+        </div>
+        {st.music && (
+          <div className="st-music" style={{ background: 'rgba(0,0,0,.4)' }}>
+            <Icon name="music" size={13} />
+            <span style={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{st.music}</span>
+          </div>
+        )}
+        <div className="st-cap" style={{ paddingBottom: 74, fontSize: 17, fontWeight: 500, textAlign: 'center' }}>{st.caption}</div>
+        {/* footer Status: kolom balasan + ikon kamera & share */}
+        <div className="st-reply" style={{ gap: 12 }}>
+          <div className="inp" style={{ flex: 1, border: '1px solid rgba(255,255,255,.35)', background: 'rgba(0,0,0,.22)' }}>
+            <span style={{ flex: 1, opacity: .85 }}>Reply</span>
+          </div>
+          <span style={{ width: 38, height: 38, borderRadius: '50%', background: c.accent, display: 'grid', placeItems: 'center', color: '#fff' }}>
+            <Icon name="send" size={18} />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function StoryScreen({ s }: { s: Scene }) {
+  if (s.platform === 'whatsapp') return <WhatsAppStatus s={s} />;
   const st = s.story;
   const bars = 4;
   return (
@@ -885,10 +940,14 @@ export function ScreensScreen({ s }: { s: Scene }) {
 export function ScreenContent({ s, selectedMsg, onSelectMsg }: { s: Scene; selectedMsg?: string | null; onSelectMsg?: (id: string) => void }) {
   switch (s.format) {
     case 'chat': return <ChatScreen s={s} selectedMsg={selectedMsg} onSelectMsg={onSelectMsg} />;
+    case 'group': return <ChatScreen s={s} selectedMsg={selectedMsg} onSelectMsg={onSelectMsg} group />;
+    case 'calls': return <CallsScreen s={s} />;
+    case 'videoCall': return <VideoCallScreen s={s} />;
+    case 'contacts': return <ContactsScreen s={s} />;
     case 'post': return <PostScreen s={s} />;
     case 'comments': return <CommentsScreen s={s} />;
     case 'story': return <StoryScreen s={s} />;
-    case 'inbox': return <InboxScreen s={s} />;
+    case 'inbox': return s.platform === 'whatsapp' ? <WhatsAppChats s={s} /> : s.platform === 'imessage' ? <ImessageInbox s={s} /> : <GenericInbox s={s} />;
     case 'activity': return <ActivityScreen s={s} />;
     case 'feed': return <FeedScreen s={s} />;
     case 'profile': return <AppProfileScreen s={s} />;
