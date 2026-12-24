@@ -18,6 +18,8 @@ const hexLum = (c: string) => {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 };
 
+const GROUP_COLORS = ['#e1306c', '#2f80ed', '#27ae60', '#d97706', '#8e44ad', '#0e9aa7'];
+
 export interface Ctx {
   s: Scene;
   t: Theme;
@@ -103,7 +105,7 @@ function Tail({ side, fill }: { side: 'in' | 'out'; fill: string }) {
   );
 }
 
-function Bubble({ c, m, selected, onSelect }: { c: Ctx; m: Msg; selected?: boolean; onSelect?: (id: string) => void }) {
+function Bubble({ c, m, selected, onSelect, sender }: { c: Ctx; m: Msg; selected?: boolean; onSelect?: (id: string) => void; sender?: { name: string; color: string } }) {
   const mine = m.side === 'out';
   const bg = mine ? c.outBg : c.inBg;
   const fg = mine ? c.outText : c.inText;
@@ -117,7 +119,8 @@ function Bubble({ c, m, selected, onSelect }: { c: Ctx; m: Msg; selected?: boole
     fontSize: c.s.display.fontSize,
   };
   return (
-    <div className={`ch-row ${m.side}`}>
+    <div className={`ch-row ${m.side}`} style={{ flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+      {sender && !mine && <span style={{ fontSize: 11, fontWeight: 600, color: sender.color, margin: '2px 0 1px 6px' }}>{sender.name}</span>}
       <div
         className={`ch-bubble ${tail ? (mine ? 'tailr' : 'taill') : ''}`}
         style={style}
@@ -190,29 +193,69 @@ function ChatComposer({ c }: { c: Ctx }) {
     );
   }
   if (t.id === 'whatsapp') {
+    const wiBg = dark ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.055)';
+    const tx = dark ? '#e9edef' : '#111b21';
     return (
-      <div className="ch-comp" style={{ background: dark ? '#1f2c33' : '#f0f0f0', paddingBottom: 26 }}>
-        <span className="round" style={{ background: dark ? '#2a3942' : '#fff', color: dark ? '#aebac1' : '#54656f', border: `1px solid ${dark ? 'transparent' : '#d8d8d8'}` }}>
-          <Icon name="plus" size={19} />
+      <div className="ch-comp" style={{ background: dark ? '#1f2c33' : '#f0f2f2', paddingBottom: 26 }}>
+        <span style={{ width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#25d366', color: '#fff' }}>
+          <Icon name="plus" size={21} strokeWidth={2.2} />
         </span>
-        <div className="inp" style={{ background: dark ? '#2a3942' : '#fff', color: dark ? '#8696a0' : '#8e8e93' }}>
-          <span style={{ flex: 1 }}>Message</span>
-          <Icon name="camera" size={18} />
+        <div className="inp" style={{ background: dark ? '#2a3942' : '#fff', color: tx, border: 'none', boxShadow: dark ? 'none' : '0 1px 2px rgba(11,20,26,.12)', height: 38, borderRadius: 19 }}>
+          <span style={{ opacity: 1, flex: 1 }}>Message</span>
+          <Icon name="camera" size={19} style={{ color: dark ? '#8696a0' : '#667781' }} />
+          <Icon name="sticker" size={19} style={{ color: dark ? '#8696a0' : '#667781', marginLeft: 9 }} />
         </div>
-        <span className="round" style={{ background: dark ? '#2a3942' : '#fff', color: dark ? '#aebac1' : '#54656f', border: `1px solid ${dark ? 'transparent' : '#d8d8d8'}` }}>
-          <Icon name="mic" size={18} />
+        <span style={{ width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#25d366', color: '#fff' }}>
+          <Icon name="send" size={16} />
         </span>
+        <span style={{ display: 'none', background: wiBg }} />
       </div>
     );
   }
   if (t.id === 'imessage') {
     return (
       <div className="ch-comp" style={{ paddingBottom: 26 }}>
-        <span className="round" style={{ background: dark ? '#26252a' : '#e9e9eb', color: dark ? '#98989f' : '#6b6b70' }}><Icon name="plus" size={19} /></span>
-        <div className="inp" style={{ borderRadius: 19, color: dark ? '#8e8e93' : '#8e8e93' }}>
+        <span className="round" style={{ background: dark ? '#26252a' : '#e9e9eb', color: dark ? '#98989f' : '#1c1c1e' }}><Icon name="plus" size={19} /></span>
+        <div className="inp" style={{ borderRadius: 19, color: dark ? '#8e8e93' : '#8e8e93', border: 'none', background: dark ? '#26252a' : '#fff', boxShadow: dark ? 'none' : '0 1px 1px rgba(0,0,0,.1)' }}>
           <span style={{ flex: 1 }}>iMessage</span>
+          <Icon name="mic" size={16} />
         </div>
-        <span className="round" style={{ background: dark ? '#26252a' : '#e9e9eb', color: dark ? '#98989f' : '#6b6b70' }}><Icon name="mic" size={18} /></span>
+      </div>
+    );
+  }
+  if (t.id === 'instagram') {
+    const tx = dark ? '#f5f5f5' : '#262626';
+    return (
+      <div className="ch-comp" style={{ paddingBottom: 26, borderTop: `1px solid ${c.border}`, background: c.chatBg }}>
+        <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: dark ? '#262626' : '#efefef', color: tx }}>
+          <Icon name="camera" size={19} />
+        </span>
+        <div className="inp" style={{ color: dark ? '#8e8e93' : '#8e8e93', border: `1px solid ${c.border}`, borderRadius: 19, height: 38 }}>
+          <span style={{ flex: 1 }}>Message…</span>
+          <Icon name="image" size={18} />
+          <Icon name="sticker" size={18} style={{ marginLeft: 8 }} />
+          <Icon name="heart" size={18} style={{ marginLeft: 8 }} />
+        </div>
+        <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#0095f6', color: '#fff' }}>
+          <Icon name="send" size={16} />
+        </span>
+      </div>
+    );
+  }
+  if (t.id === 'tiktok' || t.id === 'messenger' || t.id === 'discord' || t.id === 'x' || t.id === 'telegram' || t.id === 'facebook' || t.id === 'snapchat' || t.id === 'threads' || t.id === 'linkedin') {
+    return (
+      <div className="ch-comp" style={{ paddingBottom: 26, borderTop: `1px solid ${c.border}`, background: c.chatBg }}>
+        <span className="round" style={{ background: c.accent, color: '#fff' }}>
+          <Icon name="plus" size={20} />
+        </span>
+        <div className="inp" style={{ color: c.headerText, opacity: 1, borderColor: c.border, borderRadius: 19 }}>
+          <span style={{ flex: 1 }}>Message…</span>
+          <Icon name="image" size={18} />
+          <Icon name="camera" size={18} style={{ marginLeft: 8 }} />
+        </div>
+        <span className="round" style={{ background: c.accent, color: '#fff' }}>
+          <Icon name="send" size={16} />
+        </span>
       </div>
     );
   }
@@ -228,7 +271,7 @@ function ChatComposer({ c }: { c: Ctx }) {
   );
 }
 
-export function ChatScreen({ s, selectedMsg, onSelectMsg }: { s: Scene; selectedMsg?: string | null; onSelectMsg?: (id: string) => void }) {
+export function ChatScreen({ s, selectedMsg, onSelectMsg, group }: { s: Scene; selectedMsg?: string | null; onSelectMsg?: (id: string) => void; group?: boolean }) {
   const c = ctxOf(s);
   const { t } = c;
   const bgStyle: CSSProperties = { background: c.chatBg };
@@ -265,7 +308,7 @@ export function ChatScreen({ s, selectedMsg, onSelectMsg }: { s: Scene; selected
                 {s.contact.name}
                 {s.contact.verified && <Verified color={c.accent} size={13} />}
               </div>
-              <div className="sub">{s.contact.sub || s.contact.handle}</div>
+              <div className="sub">{group ? `${s.contacts.length} participants` : s.contact.sub || s.contact.handle}</div>
             </div>
             {headerStyle === 'discord' ? (
               <><Icon name="bell" size={19} style={{ opacity: .7 }} /><Icon name="search" size={19} style={{ opacity: .7 }} /></>
@@ -286,8 +329,11 @@ export function ChatScreen({ s, selectedMsg, onSelectMsg }: { s: Scene; selected
 
       <div className="ch-body">
         <div className="ch-date" style={{ background: c.dark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.06)', color: c.dark ? '#e9edef' : '#667781' }}>Today</div>
-        {s.messages.map((m) => (
-          <Bubble key={m.id} c={c} m={m} selected={selectedMsg === m.id} onSelect={onSelectMsg} />
+        {s.messages.map((m, i) => (
+          <Bubble
+            key={m.id} c={c} m={m} selected={selectedMsg === m.id} onSelect={onSelectMsg}
+            sender={group ? { name: (s.contacts[i % Math.max(1, s.contacts.length)]?.name || 'Member').split(' ')[0], color: GROUP_COLORS[i % GROUP_COLORS.length] } : undefined}
+          />
         ))}
       </div>
       <ChatComposer c={c} />

@@ -5,7 +5,7 @@ export type PlatformId =
   | 'telegram' | 'discord' | 'facebook' | 'snapchat' | 'youtube' | 'threads'
   | 'linkedin' | 'spotify' | 'line' | 'wechat' | 'pinterest';
 
-export type FormatId = 'chat' | 'comments' | 'story' | 'post' | 'feed' | 'activity' | 'inbox' | 'profile' | 'screens';
+export type FormatId = 'chat' | 'group' | 'comments' | 'story' | 'post' | 'feed' | 'activity' | 'inbox' | 'calls' | 'contacts' | 'profile' | 'screens';
 
 export interface Msg {
   id: string;
@@ -90,6 +90,8 @@ export interface Scene {
     grid: string[];
   };
   inbox: InboxItem[];
+  calls: { id: string; name: string; avatar?: string; dir: 'incoming' | 'outgoing' | 'missed'; video: boolean; time: string; dur: string }[];
+  contacts: { id: string; name: string; phone: string; avatar?: string; about: string }[];
   notifications: Notif[];
   feed: FeedItem[];
   screens: { kind: 'lock' | 'home'; clock: string; date: string; wallpaper?: string; apps: string[] };
@@ -294,7 +296,7 @@ export const PLATFORMS: { id: PlatformId; name: string; short: string; color: st
  * punya story terpisah, dsb.
  */
 export const FORMATS_BY_PLATFORM: Record<PlatformId, FormatId[]> = {
-  whatsapp: ['chat', 'story', 'inbox', 'activity', 'profile', 'screens'],
+  whatsapp: ['chat', 'group', 'story', 'inbox', 'calls', 'contacts', 'profile', 'screens'],
   imessage: ['chat', 'inbox', 'screens'],
   instagram: ['chat', 'post', 'comments', 'story', 'feed', 'activity', 'profile', 'screens'],
   tiktok: ['chat', 'post', 'comments', 'feed', 'activity', 'profile', 'screens'],
@@ -315,7 +317,7 @@ export const FORMATS_BY_PLATFORM: Record<PlatformId, FormatId[]> = {
 
 /** Nama format yang mengikuti istilah aplikasi aslinya (mis. WhatsApp = Status, bukan Story). */
 export const FORMAT_NAME_OVERRIDE: Partial<Record<PlatformId, Partial<Record<FormatId, string>>>> = {
-  whatsapp: { story: 'Status', activity: 'Calls & activity' },
+  whatsapp: { story: 'Status', calls: 'Calls', contacts: 'Contacts', group: 'Group chat' },
   imessage: { inbox: 'Messages' },
   telegram: { story: 'Stories', inbox: 'Chats' },
   snapchat: { story: 'Story', inbox: 'Chat' },
@@ -329,6 +331,9 @@ export function formatName(platform: PlatformId, f: FormatId): string {
 
 export const FORMATS: { id: FormatId; name: string; desc: string }[] = [
   { id: 'chat', name: 'Chat', desc: 'Direct messages & group chats' },
+  { id: 'group', name: 'Group chat', desc: 'Group conversation with sender names' },
+  { id: 'calls', name: 'Calls', desc: 'Call history with incoming/outgoing/missed' },
+  { id: 'contacts', name: 'Contacts', desc: 'Contact list with avatars and numbers' },
   { id: 'comments', name: 'Comments', desc: 'Comment threads with replies' },
   { id: 'story', name: 'Story', desc: 'Full-screen story & status' },
   { id: 'post', name: 'Post', desc: 'Single social post mockup' },
@@ -387,6 +392,21 @@ export function defaultScene(format: FormatId = 'chat', platform: PlatformId = '
       { id: uid(), name: 'Theo Laurent', preview: 'You: it actually worked!', time: 'Yesterday' },
       { id: uid(), name: 'Amara Okafor', preview: 'Photo', time: 'Tuesday' },
       { id: uid(), name: 'Production', preview: 'Call starts in 10 minutes', time: 'Monday', muted: true },
+    ],
+    calls: [
+      { id: uid(), name: 'Maya Rivera', dir: 'outgoing', video: false, time: 'Today, 09:12', dur: '12:04' },
+      { id: uid(), name: 'Maya Rivera', dir: 'incoming', video: true, time: 'Yesterday, 21:40', dur: '4:38' },
+      { id: uid(), name: 'Design Crew', dir: 'missed', video: false, time: 'Yesterday, 18:02', dur: 'Missed' },
+      { id: uid(), name: 'Jonas Keller', dir: 'outgoing', video: true, time: 'Monday, 14:20', dur: '26:11' },
+      { id: uid(), name: 'Priya Nair', dir: 'incoming', video: false, time: 'Monday, 10:05', dur: '1:52' },
+    ],
+    contacts: [
+      { id: uid(), name: 'Maya Rivera', phone: '+62 812-3456-7890', about: 'Available' },
+      { id: uid(), name: 'Jonas Keller', phone: '+49 151 2345 6789', about: 'Busy editing' },
+      { id: uid(), name: 'Priya Nair', phone: '+91 98765 43210', about: 'Hey there! I am using WhatsApp.' },
+      { id: uid(), name: 'Theo Laurent', phone: '+33 6 12 34 56 78', about: 'On set' },
+      { id: uid(), name: 'Amara Okafor', phone: '+234 803 123 4567', about: 'Can’t talk right now' },
+      { id: uid(), name: 'Design Crew', phone: 'Group · 6 participants', about: '' },
     ],
     notifications: [
       { id: uid(), name: 'Maya Rivera', type: 'like', text: 'liked your post.', time: '2h', unread: true },
