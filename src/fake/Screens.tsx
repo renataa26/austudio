@@ -197,16 +197,16 @@ function ChatComposer({ c }: { c: Ctx }) {
     const tx = dark ? '#e9edef' : '#111b21';
     return (
       <div className="ch-comp" style={{ background: dark ? '#1f2c33' : '#f0f2f2', paddingBottom: 26 }}>
-        <span style={{ width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#25d366', color: '#fff' }}>
-          <Icon name="plus" size={21} strokeWidth={2.2} />
+        <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#25d366', color: '#fff' }}>
+          <Icon name="plus" size={24} strokeWidth={2.4} />
         </span>
         <div className="inp" style={{ background: dark ? '#2a3942' : '#fff', color: tx, border: 'none', boxShadow: dark ? 'none' : '0 1px 2px rgba(11,20,26,.12)', height: 38, borderRadius: 19 }}>
           <span style={{ opacity: 1, flex: 1 }}>Message</span>
           <Icon name="camera" size={19} style={{ color: dark ? '#8696a0' : '#667781' }} />
           <Icon name="sticker" size={19} style={{ color: dark ? '#8696a0' : '#667781', marginLeft: 9 }} />
         </div>
-        <span style={{ width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#25d366', color: '#fff' }}>
-          <Icon name="send" size={16} />
+        <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#25d366', color: '#fff' }}>
+          <Icon name="send" size={19} strokeWidth={1.9} />
         </span>
         <span style={{ display: 'none', background: wiBg }} />
       </div>
@@ -227,8 +227,11 @@ function ChatComposer({ c }: { c: Ctx }) {
     const tx = dark ? '#f5f5f5' : '#262626';
     return (
       <div className="ch-comp" style={{ paddingBottom: 26, borderTop: `1px solid ${c.border}`, background: c.chatBg }}>
-        <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: dark ? '#262626' : '#efefef', color: tx }}>
-          <Icon name="camera" size={19} />
+        <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: dark ? '#262626' : '#efefef', color: tx }}>
+          <Icon name="plus" size={21} strokeWidth={2.2} />
+        </span>
+        <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: dark ? '#262626' : '#efefef', color: tx }}>
+          <Icon name="camera" size={20} />
         </span>
         <div className="inp" style={{ color: dark ? '#8e8e93' : '#8e8e93', border: `1px solid ${c.border}`, borderRadius: 19, height: 38 }}>
           <span style={{ flex: 1 }}>Message…</span>
@@ -236,8 +239,8 @@ function ChatComposer({ c }: { c: Ctx }) {
           <Icon name="sticker" size={18} style={{ marginLeft: 8 }} />
           <Icon name="heart" size={18} style={{ marginLeft: 8 }} />
         </div>
-        <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#0095f6', color: '#fff' }}>
-          <Icon name="send" size={16} />
+        <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#0095f6', color: '#fff' }}>
+          <Icon name="send" size={19} strokeWidth={1.9} />
         </span>
       </div>
     );
@@ -297,6 +300,20 @@ export function ChatScreen({ s, selectedMsg, onSelectMsg, group }: { s: Scene; s
               {s.contact.verified && <Verified color={c.accent} size={12} />}
             </div>
             <div className="sub" style={{ fontSize: 10 }}>{s.contact.sub || s.contact.handle}</div>
+          </div>
+        ) : t.id === 'instagram' ? (
+          <div className="ch-head">
+            <Icon name="back" size={24} style={{ color: c.headerText, marginLeft: -4 }} />
+            <Avatar src={s.contact.avatar} name={s.contact.name} size={34} bg={c.t.brand} />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="nm" style={{ fontSize: 14.5 }}>
+                {s.contact.handle || s.contact.name}
+                {s.contact.verified && <Verified color={c.accent} size={13} />}
+              </div>
+              <div className="sub" style={{ fontSize: 11 }}>{s.contact.sub || 'Active now'}</div>
+            </div>
+            <Icon name="phone" size={21} style={{ color: c.headerText }} />
+            <Icon name="video" size={23} style={{ color: c.headerText, marginLeft: 14 }} />
           </div>
         ) : (
           <div className="ch-head" style={headerStyle === 'discord' ? { borderBottom: '1px solid rgba(255,255,255,.08)', paddingBottom: 11 } : undefined}>

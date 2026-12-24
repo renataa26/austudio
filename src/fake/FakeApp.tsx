@@ -135,7 +135,8 @@ export default function FakeApp() {
     const pad = 48;
     const zw = (el.clientWidth - pad) / (size.w + 24);
     const zh = (el.clientHeight - pad) / (size.h + 24);
-    setZoom(Math.max(0.2, Math.min(1.1, Math.min(zw, zh))));
+    // minimal 42% supaya isi layar HP tetap terbaca; kalau tidak muat, stage bisa di-scroll
+    setZoom(Math.max(0.42, Math.min(1.1, Math.min(zw, zh))));
   }, [scene.device.model]);
   useEffect(() => {
     if (view !== 'studio' || !autoZoom) return;
@@ -583,7 +584,7 @@ export default function FakeApp() {
 
             <div className="fk-stage-bottom">
               <div className="fk-row" style={{ gap: 4 }}>
-                <button className="fk-icon-btn" title="Zoom out" onClick={() => { setAutoZoom(false); setZoom((z) => Math.max(0.2, +(z - 0.08).toFixed(2))); }}><Icon name="minus" size={17} /></button>
+                <button className="fk-icon-btn" title="Zoom out" onClick={() => { setAutoZoom(false); setZoom((z) => Math.max(0.3, +(z - 0.08).toFixed(2))); }}><Icon name="minus" size={17} /></button>
                 <span className="fk-zoom-chip" style={{ display: 'grid', placeItems: 'center' }}>{Math.round(zoom * 100)}%</span>
                 <button className="fk-icon-btn" title="Zoom in" onClick={() => { setAutoZoom(false); setZoom((z) => Math.min(1.4, +(z + 0.08).toFixed(2))); }}><Icon name="plus" size={17} /></button>
                 <button className={`fk-btn sm ${autoZoom ? 'accent' : ''}`} title="Fit to screen" onClick={() => { setAutoZoom(true); computeFit(); }}>Fit</button>
