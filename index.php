@@ -1,4 +1,4 @@
 <?php
-// ReFake Studio (versi baru). Versi lama AU Studio tetap di dist/index.html.
-header('Location: dist/fake.html', true, 302);
+// ReFake Studio — aplikasi tunggal (dibangun oleh Vite ke folder dist/).
+header('Location: dist/', true, 302);
 exit;

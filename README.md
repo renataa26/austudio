@@ -1,72 +1,53 @@
-# Restrip — Photobooth Digital
+# ReFake Studio
 
-Photobooth digital bertema soft pink pastel dengan glassmorphism dan bubble UI.
-Pengunjung bisa memakai photobooth tanpa login. Creator bisa mendaftar untuk
-membuat dan mengelola template frame photostrip.
+Generator tangkapan layar palsu (chat, komentar, story, post, feed, activity,
+inbox, profile, screens) untuk 17 platform: WhatsApp, iMessage, Instagram,
+TikTok, Messenger, X, Telegram, Discord, Facebook, Snapchat, YouTube, Threads,
+LinkedIn, Spotify, LINE, WeChat, Pinterest.
 
-## Menjalankan lewat XAMPP
+## Akses (XAMPP)
 
-1. Pastikan **Apache** dan **MySQL** aktif di XAMPP Control Panel.
-2. Import database:
-   - Buka http://localhost/phpmyadmin
-   - Menu **Import** → pilih file `sql/database.sql` → **Go**
-   - (atau lewat terminal: `mysql -u root < sql/database.sql`)
-3. Jalankan seed template contoh (butuh ekstensi GD, sudah aktif):
-   ```
-   cd C:\xampp\htdocs\restrip-studio
-   C:\xampp\php\php.exe seed\seed.php
-   ```
-4. Buka website: **http://127.0.0.1/restrip-studio/**
+- http://localhost/au-tiktok-studio/  → redirect ke `dist/`
+- Langsung: http://localhost/au-tiktok-studio/dist/?platform=whatsapp&mode=chat
+- Build: `npm run build` (tsc --noEmit + vite build ke `dist/`)
 
-## Struktur folder
+## Backend akun (login/daftar)
+
+Login dan pendaftaran memakai endpoint PHP `api/auth.php`. Akun disimpan di
+SQLite (`data/au-studio.sqlite`), password disimpan sebagai hash, dan login
+menggunakan sesi PHP. Database dibuat otomatis saat endpoint pertama kali
+dipakai. Pastikan Apache XAMPP menjalankan PHP dengan ekstensi `pdo_sqlite`
+aktif dan folder `data/` dapat ditulis oleh Apache. File database tidak masuk
+Git.
+
+Untuk membuka web lewat XAMPP, jalankan Apache lalu buka
+`http://localhost/au-tiktok-studio/`. Untuk Vite, jalankan Apache XAMPP juga
+(port standar 80), lalu `npm run dev`; proxy `/api` di Vite meneruskan request
+ke instalasi `/au-tiktok-studio/api/auth.php` di Apache. Tanpa backend PHP,
+popup login/daftar akan menampilkan pesan koneksi gagal.
+
+## Struktur
 
 ```
-restrip-studio/
-├── index.php              # Router halaman (?page=home|gallery|booth|template|creator|dashboard|editor)
-├── api/
-│   ├── config.php         # Koneksi DB + helper JSON + validasi slot
-│   ├── auth.php           # Register, login, logout, profil creator
-│   ├── templates.php      # CRUD template + katalog publik
-│   └── stats.php          # Statistik pemakaian (track, mine, public)
-├── pages/
-│   ├── home.php           # Landing page
-│   ├── gallery.php        # Katalog template (search, filter, sort)
-│   ├── template.php       # Preview besar template
-│   ├── booth.php          # Photobooth (kamera, countdown, filter, unduh)
-│   ├── creator.php        # Login / registrasi creator
-│   ├── dashboard.php      # Dashboard creator (sidebar glass)
-│   └── editor.php         # Editor template visual
-├── public/
-│   ├── media.php          # Penyaji file frame dari data/
-│   └── assets/
-│       ├── css/styles.css # Tema pastel glassmorphism + bubble
-│       └── js/            # app.js, gallery.js, booth.js, dashboard.js, editor.js
-├── includes/ui.php        # Header, footer, bubble dekoratif
-├── sql/database.sql       # Skema + creator demo
-├── seed/seed.php          # Generator 9 template pastel contoh
-└── data/frames/           # Frame PNG yang diupload creator
+index.html              # entry Vite (main-fake.tsx)
+index.php               # redirect ke dist/
+src/main-fake.tsx       # mount React
+src/fake/
+  data.ts               # tipe Scene, tema 17 platform, FORMATS_BY_PLATFORM, preset galeri
+  Screens.tsx           # renderer layar HP: Chat, Post, Comments, Story, Inbox, Activity, Feed, Screens + Device (iPhone/Android)
+  Profiles.tsx          # layar Profile khusus tiap platform
+  Panels.tsx            # panel editor (Content/Display/Status bar/Scene)
+  BrandLogo.tsx         # logo SVG platform asli
+  icons.tsx             # ikon SVG (tanpa emoji)
+  FakeApp.tsx           # shell: landing, Editor, Projects, Gallery, Exports, auth lokal
+  fake.css              # tema terang/gelap, layout stage kiri + panel kanan
 ```
 
-## Login creator demo
+## Fitur
 
-- URL: http://127.0.0.1/restrip-studio/?page=creator
-- Username: **rena**
-- Password: **password123**
-
-## Cara membuat & publish template
-
-1. Login sebagai creator → **Dashboard** → **Create Template**.
-2. Isi nama, kategori, deskripsi, layout, dan ukuran canvas (ada preset).
-3. Upload **frame PNG transparan** (foto akan tampak melalui lubang frame).
-4. Tambah slot foto, geser untuk memindahkan, tarik titik pink untuk resize.
-   Bisa juga atur posisi/ukuran lewat slider, Undo/Redo dengan `Ctrl+Z`/`Ctrl+Y`.
-5. Klik **Preview Foto** untuk mengetes dengan foto contoh.
-6. **Simpan Draft** untuk menyimpan tanpa mempublikasi, atau **Publikasikan**
-   agar template tampil di galeri dan bisa dipakai pengunjung.
-7. Kelola template (edit, publikasi/private, hapus, statistik) di
-   **Dashboard → My Templates / Analytics**.
-
-## Catatan privasi
-
-Foto pengunjung diproses sepenuhnya di browser dan **tidak disimpan di server**.
-Hasil photostrip hanya tersimpan saat pengunjung mengunduh PNG.
+- Format per platform mengikuti aplikasi aslinya (WhatsApp tanpa Comments, Instagram tanpa Inbox, dll.)
+- Panel Content: edit pesan CRUD, bulk edit, foto, author, komentar, feed, highlights, grid foto profile
+- Panel Display: dark mode, warna bubble, wallpaper, ukuran font, radius — tersimpan per platform
+- Panel Status bar: jam, baterai, operator, tipe jaringan, sinyal, Wi-Fi
+- Device: iPhone & Android (6 model masing-masing), zoom & fit, ekspor PNG 3×
+- Projects (localStorage), Gallery preset, Exports (8 terakhir), login/daftar lokal

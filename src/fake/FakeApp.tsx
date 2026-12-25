@@ -11,21 +11,30 @@ import {
 } from './Panels';
 import { Icon } from './icons';
 import { BrandLogo } from './BrandLogo';
+import Landing from './Landing';
+import { PreviewThumb, ThumbScreen } from './Thumbs';
 import './fake.css';
 
 const LS_SCENE =   'refake-scene-v1';
 const LS_PROJECTS =  'refake-projects-v1';
-const LS_USER =  'refake-users-v1';
-const LS_SESSION =  'refake-session-v1';
 const LS_THEME =  'refake-theme';
 const LS_EXPORTS =  'refake-exports-v1';
 const LS_CHARACTERS = 'refake-characters-v1';
+const AUTH_API = (() => {
+  const path = window.location.pathname;
+  const distIndex = path.indexOf('/dist/');
+  if (distIndex >= 0) return `${path.slice(0, distIndex)}/api/auth.php`;
+  // XAMPP serves this project from /au-tiktok-studio; Vite uses its /api proxy.
+  const appRoot = path === '/au-tiktok-studio' || path.startsWith('/au-tiktok-studio/')
+    ? '/au-tiktok-studio'
+    : '';
+  return `${appRoot}/api/auth.php`;
+})();
 
 type Tab = 'editor' | 'projects' | 'characters' | 'gallery' | 'exports';
 
 interface ProjectRec { id: string; name: string; updated: number; scene: Scene }
 interface CharacterRec { id: string; name: string; handle: string; bio: string; avatar?: string; verified: boolean }
-interface UserRec { email: string; name: string; pass: string }
 interface ExportRec { id: string; name: string; at: number; image: string; w: number; h: number }
 
 /** Isi field yang hilang dari versi scene lama (mis. grid/highlights profil). */
@@ -63,8 +72,9 @@ const write = (key: string, val: unknown): boolean => {
 
 export default function FakeApp() {
   /* ---------------- auth ---------------- */
-  const [users, setUsers] = useState<UserRec[]>(() => read<UserRec[]>(LS_USER, [{ email: 'demo@refake.design', name: 'Demo Creator', pass: 'demo1234' }]));
-  const [session, setSession] = useState<{ email: string; name: string } | null>(() => read(LS_SESSION, null));
+  const [session, setSession] = useState<{ email: string; name: string } | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register' | null>(null);
   const [authForm, setAuthForm] = useState({ name: '', email: '', pass: '' });
   const [authError, setAuthError] = useState('');
@@ -74,6 +84,7 @@ export default function FakeApp() {
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem(LS_THEME, theme); }, [theme]);
 
   const [view, setView] = useState<'landing' | 'studio'>('landing');
+  const [pending, setPending] = useState<{ platform?: PlatformId; format?: FormatId } | null>(null);
   const [tab, setTab] = useState<Tab>('editor');
   const [section, setSection] = useState<'content' | 'display' | 'status' | 'settings'>('content');
   const [formatOpen, setFormatOpen] = useState(false);
@@ -107,8 +118,12 @@ export default function FakeApp() {
   useEffect(() => { write(LS_SCENE, scene); }, [scene]);
   useEffect(() => { write(LS_PROJECTS, projects); }, [projects]);
   useEffect(() => { write(LS_CHARACTERS, characters); }, [characters]);
-  useEffect(() => { write(LS_USER, users); }, [users]);
-  useEffect(() => { write(LS_SESSION, session); }, [session]);
+  useEffect(() => {
+    fetch(`${AUTH_API}?action=me`, { credentials: 'same-origin' })
+      .then(async (res) => { const body = await res.json(); if (res.ok && body.user) setSession(body.user); })
+      .catch(() => {})
+      .finally(() => setAuthReady(true));
+  }, []);
 
   const update = useCallback((fn: (d: Scene) => void) => {
     setScene((prev) => { const next = structuredClone(prev); fn(next); return next; });
@@ -140,22 +155,32 @@ export default function FakeApp() {
 
   /* ---------------- url params ---------------- */
   useEffect(() => {
+    if (!authReady) return;
     const q = new URLSearchParams(window.location.search);
     const pf = q.get('platform') as PlatformId | null;
     const fm = q.get('mode') as FormatId | null;
-    if (pf && THEMES[pf]) {
-      update((d) => {
-        d.platform = pf;
-        const t = THEMES[pf];
-        const allowed = FORMATS_BY_PLATFORM[pf] || [];
-        if (fm && allowed.includes(fm)) d.format = fm;
-        else if (!allowed.includes(d.format)) d.format = allowed[0] || 'chat';
-        d.display.dark = t.dark || d.format === 'story' || d.format === 'screens';
-      });
+    const wantsStudio = q.get('app') === 'studio' || !!pf;
+    applyQuery(pf, fm);
+    if (wantsStudio) {
+      if (session) setView('studio');
+      else { setPending({ platform: pf || undefined, format: fm || undefined }); setAuthMode('login'); setAuthError(''); }
     }
-    if (q.get('app') === 'studio' || pf) setView('studio');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [authReady]);
+
+  const applyQuery = (pf: PlatformId | null, fm: FormatId | null) => {
+    if (!pf || !THEMES[pf]) return;
+    setScene((prev) => {
+      const d = structuredClone(prev);
+      d.platform = pf;
+      const t = THEMES[pf];
+      const allowed = FORMATS_BY_PLATFORM[pf] || [];
+      if (fm && allowed.includes(fm)) d.format = fm;
+      else if (!allowed.includes(d.format)) d.format = allowed[0] || 'chat';
+      d.display.dark = t.dark || d.format === 'story' || d.format === 'screens';
+      return d;
+    });
+  };
 
   /* ---------------- zoom fit ---------------- */
   const stageRef = useRef<HTMLDivElement>(null);
@@ -320,27 +345,45 @@ export default function FakeApp() {
 
   /* ---------------- auth actions ---------------- */
   const openAuth = (mode: 'login' | 'register') => { setAuthMode(mode); setAuthError(''); setAuthForm({ name: '', email: '', pass: '' }); };
-  const submitAuth = () => {
-    const email = authForm.email.trim().toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(email)) return setAuthError('Enter a valid email address.');
-    if (authForm.pass.length < 6) return setAuthError('Password must be at least 6 characters.');
-    if (authMode === 'register') {
-      if (!authForm.name.trim()) return setAuthError('Enter your name.');
-      if (users.some((u) => u.email === email)) return setAuthError('An account with this email already exists.');
-      const u: UserRec = { email, name: authForm.name.trim(), pass: authForm.pass };
-      setUsers((us) => [...us, u]);
-      setSession({ email: u.email, name: u.name });
-      setAuthMode(null);
-      showToast(`Welcome, ${u.name}`);
-      return;
+  const enterStudio = (p?: PlatformId, f?: FormatId) => {
+    if (p || f) {
+      const pf = p || scene.platform;
+      const fm = f || scene.format;
+      setScene((prev) => {
+        const d = structuredClone(prev);
+        const t = THEMES[pf];
+        const allowed = FORMATS_BY_PLATFORM[pf] || [];
+        if (p) d.platform = pf;
+        if (f && allowed.includes(f)) d.format = f;
+        else if (!allowed.includes(d.format)) d.format = allowed[0] || 'chat';
+        d.display.dark = t.dark || d.format === 'story' || d.format === 'screens';
+        return d;
+      });
     }
-    const found = users.find((u) => u.email === email);
-    if (!found || found.pass !== authForm.pass) return setAuthError('Wrong email or password.');
-    setSession({ email: found.email, name: found.name });
-    setAuthMode(null);
-    showToast(`Welcome back, ${found.name}`);
+    setView('studio'); setTab('editor'); setSection('content');
   };
-  const logout = () => { setSession(null); showToast('Signed out'); };
+  const requireAuth = (mode: 'login' | 'register', p?: PlatformId, f?: FormatId) => {
+    setPending(p || f ? { platform: p, format: f } : null);
+    openAuth(mode);
+  };
+  const submitAuth = async () => {
+    const email = authForm.email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return setAuthError('Masukkan alamat email yang valid.');
+    if (authForm.pass.length < 8) return setAuthError('Kata sandi minimal 8 karakter.');
+    if (authMode === 'register' && !authForm.name.trim()) return setAuthError('Masukkan nama kamu.');
+    setAuthSubmitting(true); setAuthError('');
+    try {
+      const res = await fetch(AUTH_API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: authMode, email, password: authForm.pass, name: authForm.name.trim() }) });
+      const body = await res.json();
+      if (!res.ok || !body.user) throw new Error(body.error || 'Tidak dapat memproses akun.');
+      const user = body.user as { email: string; name: string };
+      setSession(user); setAuthMode(null); setAuthForm({ name: '', email: '', pass: '' });
+      if (pending) { enterStudio(pending.platform, pending.format); setPending(null); } else setView('studio');
+      showToast(authMode === 'register' ? `Selamat datang, ${user.name}` : `Selamat datang kembali, ${user.name}`);
+    } catch (error) { setAuthError(error instanceof Error ? error.message : 'Koneksi ke server gagal.'); }
+    finally { setAuthSubmitting(false); }
+  };
+  const logout = async () => { try { await fetch(AUTH_API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }); } finally { setSession(null); setView('landing'); showToast('Signed out'); } };
 
   /* ---------------- current content panel ---------------- */
   const contentPanel = useMemo(() => {
@@ -366,119 +409,16 @@ export default function FakeApp() {
   /* ================================================================ */
   if (view === 'landing') {
     return (
-      <div className="fk-land" onClick={() => { setFormatOpen(false); setPlatformOpen(false); }}>
-        <div className="fk-land-in">
-          <div className="fk-nav">
-            <div className="fk-brand"><span className="fk-brand-mark">RF</span> ReFake <small>Studio</small></div>
-            <div className="fk-nav-links">
-              <button onClick={() => document.getElementById('sec-generators')?.scrollIntoView({ behavior: 'smooth' })}>Generators</button>
-              <button onClick={() => document.getElementById('sec-examples')?.scrollIntoView({ behavior: 'smooth' })}>Examples</button>
-              <button onClick={() => setView('studio')}>Studio</button>
-              <button onClick={() => setView('studio')}>Gallery</button>
-            </div>
-            <div className="fk-user">
-              <button className="fk-icon-btn" title="Light / dark" onClick={(e) => { e.stopPropagation(); setTheme(theme === 'light' ? 'dark' : 'light'); }}>
-                <Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} />
-              </button>
-              {session
-                ? <><span className="fk-hint" style={{ marginRight: 4 }}>{session.name}</span><button className="fk-btn sm" onClick={() => setView('studio')}>Open Studio</button></>
-                : <><button className="fk-btn sm ghost" onClick={() => openAuth('login')}>Log in</button><button className="fk-btn sm primary" onClick={() => setView('studio')}>Open Studio</button></>}
-            </div>
-          </div>
-
-          <section className="fk-hero">
-            <span className="fk-kicker">Free PNGs. No sign-up.</span>
-            <h1 className="fk-h1">Fake Chat Generator for Screenshots, Posts &amp; Videos.</h1>
-            <p className="fk-lead">
-              Use our fake chat maker to create realistic screenshots for WhatsApp, iMessage, Instagram, and TikTok.
-              Write both sides of a fake text message conversation, customize names and profile photos, and download
-              your screenshot for memes, stories, or mockups.
-            </p>
-            <div className="fk-cta-row">
-              <button className="fk-btn lg primary" onClick={() => { setPlatform('whatsapp'); setFormat('chat'); setView('studio'); }}>Start with WhatsApp <Icon name="arrowRight" size={16} /></button>
-              <button className="fk-btn lg" onClick={() => setView('studio')}>Open the editor</button>
-            </div>
-
-            <div className="fk-plat-row">
-              {PLATFORMS.slice(0, 8).map((p) => (
-                <button key={p.id} className="fk-plat-pill" onClick={() => { setPlatform(p.id); setFormat('chat'); setView('studio'); }}>
-                  <BrandLogo id={p.id} size={20} />
-                  {p.name}
-                </button>
-              ))}
-              <span className="fk-plat-pill" style={{ color: 'var(--text-2)' }}>+{PLATFORMS.length - 8} more</span>
-            </div>
-
-            <div className="fk-stats">
-              <div><b>{FORMATS.length}</b><span>Layout formats</span></div>
-              <div><b>{PLATFORMS.length}</b><span>Platforms</span></div>
-              <div><b>{PRESETS.length}</b><span>Ready-made scenes</span></div>
-              <div><b>iOS · Android</b><span>Device frames</span></div>
-            </div>
-          </section>
-
-          <section className="fk-section" id="sec-examples">
-            <div className="fk-sec-k">Real exports</div>
-            <h2 className="fk-sec-h">See what the editor actually makes.</h2>
-            <p className="fk-lead" style={{ marginBottom: 22 }}>Start with a believable scene, then change every name, profile photo, message, and timestamp.</p>
-            <div className="fk-grid-3">
-              {PRESETS.slice(0, 6).map((p) => (
-                <button key={p.id} className="fk-card2" onClick={() => applyPreset(p.id)}>
-                  <div className="prev">
-                    <PreviewThumb presetId={p.id} />
-                  </div>
-                  <div className="body">
-                    <div className="tag">{THEMES[p.platform].name} · {p.format}</div>
-                    <h4>{p.name}</h4>
-                    <p>{p.desc}</p>
-                    <span className="go">Open generator <Icon name="arrowRight" size={14} /></span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="fk-section" id="sec-generators">
-            <div className="fk-sec-k">Pick a surface</div>
-            <h2 className="fk-sec-h">Every format, every platform.</h2>
-            <div className="fk-grid-3">
-              {FORMATS.map((f) => (
-                <button key={f.id} className="fk-card2" onClick={() => { setFormat(f.id); setView('studio'); }}>
-                  <div className="body">
-                    <div className="tag">{f.id}</div>
-                    <h4>{f.name}</h4>
-                    <p>{f.desc}</p>
-                    <span className="go">Open editor <Icon name="arrowRight" size={14} /></span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="fk-section">
-            <div className="fk-sec-k">Workflow</div>
-            <h2 className="fk-sec-h">Three moves, then you are exporting.</h2>
-            <div className="fk-grid-3">
-              {[
-                ['01', 'Pick a surface.', 'Choose the format (chat, comments, story, post, feed, activity, inbox, profile, screens) and the platform.'],
-                ['02', 'Edit the details.', 'Set names, avatars, timestamps, bubbles, status bar, battery, network, wallpaper, and every message in the left panel.'],
-                ['03', 'Export the scene.', 'Switch between iPhone and Android frames, zoom the canvas, then shoot a PNG without signing up.'],
-              ].map(([n, t, d]) => (
-                <div key={n} className="fk-card2" style={{ padding: 18 }}>
-                  <div className="tag">{n}</div>
-                  <h4>{t}</h4>
-                  <p>{d}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <footer style={{ marginTop: 70, paddingTop: 22, borderTop: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', color: 'var(--text-2)', fontSize: 12.5 }}>
-            <span>ReFake Studio · AU Studio rebuild · for fictional stories and mockups only.</span>
-            <span>Not affiliated with any app shown.</span>
-          </footer>
-        </div>
-      </div>
+      <Landing
+        session={session}
+        theme={theme}
+        onToggleTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+        onOpenStudio={(p, f) => {
+          if (session) enterStudio(p, f);
+          else requireAuth('register', p, f);
+        }}
+        onRequireAuth={(mode) => requireAuth(mode)}
+      />
     );
   }
 
@@ -833,54 +773,25 @@ export default function FakeApp() {
       {authMode && (
         <div className="fk-modal-bg" onClick={() => setAuthMode(null)}>
           <div className="fk-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420 }}>
-            <h2>{authMode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
-            <p className="sub">{authMode === 'login' ? 'Log in to keep your projects and exports under one profile.' : 'Sign up free — accounts are stored locally in this browser for this demo.'}</p>
-            <div className="fk-col" style={{ gap: 12 }}>
+            <h2>{authMode === 'login' ? 'Selamat datang kembali' : 'Buat akun ReFake'}</h2>
+            <p className="sub">{authMode === 'login' ? 'Masuk untuk melanjutkan ke ReFake Studio.' : 'Buat akun untuk mulai membuat cerita dan menyimpan proyek.'}</p>
+              <form className="fk-col" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); void submitAuth(); }}>
               {authMode === 'register' && (
-                <label><span className="fk-label">Name</span><input className="fk-input" value={authForm.name} onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })} placeholder="Nayla" autoFocus /></label>
+                  <label><span className="fk-label">Nama</span><input className="fk-input" name="name" autoComplete="name" value={authForm.name} onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })} placeholder="Nama kamu" autoFocus required /></label>
               )}
-              <label><span className="fk-label">Email</span><input className="fk-input" type="email" value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} placeholder="you@example.com" /></label>
-              <label><span className="fk-label">Password</span><input className="fk-input" type="password" value={authForm.pass} onChange={(e) => setAuthForm({ ...authForm, pass: e.target.value })} placeholder="min. 6 characters" onKeyDown={(e) => { if (e.key === 'Enter') submitAuth(); }} /></label>
+                <label><span className="fk-label">Email</span><input className="fk-input" type="email" name="email" autoComplete="email" value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} placeholder="you@example.com" required /></label>
+                <label><span className="fk-label">Kata sandi</span><input className="fk-input" type="password" name="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} minLength={8} value={authForm.pass} onChange={(e) => setAuthForm({ ...authForm, pass: e.target.value })} placeholder="Minimal 8 karakter" required /></label>
               {authError && <div style={{ color: '#dc2626', fontSize: 12.5, fontWeight: 600 }}>{authError}</div>}
-              <button className="fk-btn primary" style={{ width: '100%', height: 40 }} onClick={submitAuth}>{authMode === 'login' ? 'Log in' : 'Create account'}</button>
+                <button className="fk-btn primary" type="submit" style={{ width: '100%', height: 40 }} disabled={authSubmitting || !authReady}>{!authReady ? 'Memuat…' : authSubmitting ? 'Memproses…' : authMode === 'login' ? 'Masuk' : 'Daftar'}</button>
               <div style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--text-2)' }}>
-                {authMode === 'login' ? <>No account? <button className="fk-btn sm ghost" onClick={() => openAuth('register')}>Sign up</button></> : <>Already have one? <button className="fk-btn sm ghost" onClick={() => openAuth('login')}>Log in</button></>}
+                  {authMode === 'login' ? <>Belum punya akun? <button type="button" className="fk-btn sm ghost" onClick={() => openAuth('register')}>Daftar</button></> : <>Sudah punya akun? <button type="button" className="fk-btn sm ghost" onClick={() => openAuth('login')}>Masuk</button></>}
               </div>
-              {authMode === 'login' && <div className="fk-hint" style={{ textAlign: 'center' }}>Demo account: demo@refake.design / demo1234</div>}
-            </div>
+              </form>
           </div>
         </div>
       )}
 
       {toast && <div className="fk-toast"><Icon name="check" size={15} /> {toast}</div>}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Thumbnails                                                          */
-/* ------------------------------------------------------------------ */
-
-function PreviewThumb({ presetId }: { presetId: string }) {
-  const p = PRESETS.find((x) => x.id === presetId)!;
-  const s = useMemo(() => {
-    const sc = defaultScene(p.format, p.platform);
-    sc.title = p.name;
-    p.apply(sc);
-    sc.display.dark = THEMES[sc.platform].dark || p.format === 'story' || p.format === 'screens';
-    return sc;
-  }, [p]);
-  return <ThumbScreen scene={s} />;
-}
-
-function ThumbScreen({ scene, k = 0.28 }: { scene: Scene; k?: number }) {
-  const size = deviceSize(scene.device.model);
-  const h = Math.round(size.h * 375 / size.w);
-  return (
-    <div style={{ width: 375 * k, height: h * k, position: 'relative', flex: 'none' }}>
-      <div style={{ position: 'absolute', left: 0, top: 0, width: 375, height: h, transform: `scale(${k})`, transformOrigin: 'top left', overflow: 'hidden', borderRadius: 18 * k, boxShadow: '0 0 0 1px var(--line)' }}>
-        <ScreenContent s={scene} />
-      </div>
     </div>
   );
 }
