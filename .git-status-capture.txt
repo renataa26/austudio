@@ -1,0 +1,25 @@
+## main...origin/main
+ D .gitignore
+ D README.md
+ D api/auth.php
+ D data/.htaccess
+ D index.html
+ D index.php
+ D package-lock.json
+ D package.json
+ D src/fake/BrandLogo.tsx
+ D src/fake/FakeApp.tsx
+ D src/fake/Inboxes.tsx
+ D src/fake/Landing.tsx
+ D src/fake/Panels.tsx
+ D src/fake/Profiles.tsx
+ D src/fake/Screens.tsx
+ D src/fake/Thumbs.tsx
+ D src/fake/data.ts
+ D src/fake/fake.css
+ D src/fake/icons.tsx
+ D src/main-fake.tsx
+ D tsconfig.json
+ D vite.config.ts
+?? .git-status-capture.txt
+?? au-laravel/
