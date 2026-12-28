@@ -139,14 +139,6 @@ export function BrandLogo({ id, size = 22, radius }: { id: PlatformId; size?: nu
           <path d="M17.5 16.5h1.9v5h3.6v1.8h-5.5v-6.8zm6.6 0h1.9v6.8h-1.9v-6.8zm3.4 0h1.8l3 4.1v-4.1h1.9v6.8h-1.8l-3.1-4.2v4.2h-1.8v-6.8zm9.4 1.7v1.6h2.4v1.7h-2.4v1.6h2.6v1.8H35v-6.8h4.6v1.7h-2.7z" fill="#06C755" />
         </svg>
       );
-    case 'wechat':
-      return (
-        <svg {...box}>
-          <rect width="48" height="48" rx={r} fill="#07C160" />
-          <path d="M20 12c-6.1 0-11 4-11 9 0 2.8 1.6 5.3 4.2 7l-1 3.4 3.8-2c1.3.4 2.6.6 4 .6.4 0 .8 0 1.2-.1-.3-.8-.4-1.6-.4-2.5 0-5.1 5-9.2 11.2-9.2.4 0 .8 0 1.1.1C32.4 14.8 26.7 12 20 12z" fill="#fff" />
-          <path d="M31.8 20.6c-5 0-9.2 3.3-9.2 7.4 0 4.1 4.2 7.4 9.2 7.4 1.1 0 2.2-.2 3.2-.5l3 1.6-.8-2.8c2-1.4 3.4-3.4 3.4-5.7 0-4.1-4.2-7.4-8.8-7.4z" fill="#fff" opacity=".92" />
-        </svg>
-      );
     case 'lockscreen':
       return (
         <svg {...box}>
@@ -183,16 +175,6 @@ export function BrandLogo({ id, size = 22, radius }: { id: PlatformId; size?: nu
           <path d="M11.5 17.5L24 27l12.5-9.5" fill="none" stroke="#007AFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
-    case 'outlook':
-      return (
-        <svg {...box}>
-          <rect width="48" height="48" rx={r} fill="#0F6CBD" />
-          <rect x="10" y="14" width="24" height="20" rx="2" fill="#28A8EA" />
-          <path d="M10 17l12 8 12-8" fill="none" stroke="#fff" strokeWidth="2.2" />
-          <rect x="8" y="16" width="16" height="16" rx="2.5" fill="#fff" />
-          <circle cx="16" cy="24" r="4.6" fill="none" stroke="#0F6CBD" strokeWidth="2.6" />
-        </svg>
-      );
     case 'ios_old':
       return (
         <svg {...box}>
@@ -204,6 +186,35 @@ export function BrandLogo({ id, size = 22, radius }: { id: PlatformId; size?: nu
           </defs>
           <path d="M24 13c-6 0-11 4.7-11 10.8 0 1.8.4 3.5 1.1 5h19.8c.7-1.5 1.1-3.2 1.1-5C35 17.7 30 13 24 13z" fill="#fff" />
           <path d="M24 31c-2 0-4 .5-5.5 1.4-1.4.8-2 2-2 3.3h15c0-1.3-.6-2.5-2-3.3-1.5-.9-3.5-1.4-5.5-1.4z" fill="#fff" opacity=".85" />
+        </svg>
+      );
+    case 'bereal':
+      return (
+        <svg {...box}>
+          <rect width="48" height="48" rx={r} fill="#000" />
+          <text x="24" y="31" textAnchor="middle" fontSize="11.5" fontWeight="900" fill="#fff" fontFamily="-apple-system, Segoe UI, Arial, sans-serif" letterSpacing="-.3">BeReal.</text>
+        </svg>
+      );
+    case 'saldo':
+      return (
+        <svg {...box}>
+          <rect width="48" height="48" rx={r} fill="#0060af" />
+          <rect x="9" y="14" width="30" height="20" rx="4" fill="#fff" />
+          <rect x="9" y="19" width="30" height="4.5" fill="#4aa8e0" />
+          <rect x="12" y="27" width="12" height="3" rx="1.5" fill="#0060af" />
+          <circle cx="33" cy="29" r="2.4" fill="#f5b301" />
+        </svg>
+      );
+    case 'berita':
+      return (
+        <svg {...box}>
+          <rect width="48" height="48" rx={r} fill="#c8102e" />
+          <rect x="9" y="12" width="30" height="24" rx="3" fill="#fff" />
+          <rect x="12" y="16" width="24" height="4" rx="1" fill="#c8102e" />
+          <rect x="12" y="23" width="11" height="9" rx="1.5" fill="#d9dee6" />
+          <rect x="26" y="23" width="10" height="2" rx="1" fill="#555" />
+          <rect x="26" y="27" width="10" height="2" rx="1" fill="#555" />
+          <rect x="26" y="31" width="7" height="2" rx="1" fill="#555" />
         </svg>
       );
     default:

@@ -1,8 +1,9 @@
 import { useContext, useState } from 'react';
 import type { Scene, Cmt } from './data';
+import { uid } from './data';
 import { ctxOf, Avatar, Verified, PhoneStatusBar } from './Screens';
 import { Icon } from './icons';
-import { InlineText, EditCtx } from './Inline';
+import { InlineText, EditCtx, useGo } from './Inline';
 
 /* ------------------------------------------------------------------ */
 /* Layar khusus X — DM, balasan, thread, notifikasi, block             */
@@ -15,17 +16,26 @@ const X_PINK = '#f91880';
 export function XChatScreen({ s }: { s: Scene }) {
   const c = ctxOf(s);
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  const go = useGo();
   const { dark } = c;
   const fg = c.headerText;
   const inBubble = dark ? '#2f3336' : '#eff3f4';
   const inFg = dark ? '#e7e9ea' : '#0f1419';
   const lastOut = [...s.messages].reverse().find((m) => m.side === 'out');
+  const sendX = () => {
+    const text = (s.composerText ?? '').trim();
+    if (!text) return;
+    onUpdate((d) => {
+      d.messages.push({ id: uid(), side: 'out', kind: 'text', text, time: d.status.clock, status: 'sent' });
+      d.composerText = '';
+    });
+  };
   return (
     <div className="screen" style={{ background: c.chatBg, color: fg }}>
       <PhoneStatusBar c={c} iconColor={fg} />
       {/* header DM X */}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '4px 14px 10px', borderBottom: `1px solid ${c.border}` }}>
-        <Icon name="back" size={22} />
+        <Icon name="back" size={22} onClick={() => go?.('activity')} style={{ cursor: go ? 'pointer' : undefined }} />
         <Avatar src={s.contact.avatar} name={s.contact.name} size={32} bg="#536471" />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -67,11 +77,11 @@ export function XChatScreen({ s }: { s: Scene }) {
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px 22px', borderTop: `1px solid ${c.border}` }}>
         <span style={{ width: 32, height: 32, borderRadius: '50%', display: 'grid', placeItems: 'center', color: dark ? '#8b98a5' : '#536471' }}><Icon name="plus" size={20} /></span>
         <div style={{ flex: 1, height: 40, borderRadius: 20, background: dark ? '#16181c' : '#eff3f4', display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', fontSize: 14, color: dark ? '#71767b' : '#536471' }}>
-          <span style={{ flex: 1, display: 'flex', alignItems: 'center' }}><InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} placeholder="Message…" /></span>
+          <span style={{ flex: 1, display: 'flex', alignItems: 'center' }}><InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} onEnter={sendX} placeholder="Message…" /></span>
           <Icon name="image" size={18} />
           <Icon name="camera" size={18} />
         </div>
-        <span style={{ width: 36, height: 36, borderRadius: '50%', background: X_BLUE, color: '#fff', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name="send" size={17} /></span>
+        <span onClick={sendX} style={{ width: 36, height: 36, borderRadius: '50%', background: X_BLUE, color: '#fff', display: 'grid', placeItems: 'center', flex: 'none', cursor: 'pointer' }}><Icon name="send" size={17} /></span>
       </div>
     </div>
   );
@@ -100,9 +110,9 @@ export function XRepliesScreen({ s }: { s: Scene }) {
   return (
     <div className="screen" style={{ background: c.chatBg, color: c.headerText }}>
       <PhoneStatusBar c={c} iconColor={c.headerText} />
-      <div className="ch-head" style={{ borderBottom: 'none', padding: '2px 12px 6px', gap: 18 }}>
+      <div className="ch-head" style={{ borderBottom: 'none', padding: '2px 12px 6px', gap: 18, position: 'relative' }}>
         <Icon name="back" size={22} />
-        <div className="nm" style={{ fontSize: 16.5, fontWeight: 800 }}>Post</div>
+        <div className="nm" style={{ fontSize: 16.5, fontWeight: 800, position: 'absolute', left: 0, right: 0, textAlign: 'center', pointerEvents: 'none' }}>Post</div>
         <div style={{ flex: 1 }} />
         <Icon name="search" size={19} />
       </div>
@@ -179,9 +189,9 @@ export function XThreadScreen({ s }: { s: Scene }) {
   return (
     <div className="screen" style={{ background: c.chatBg, color: c.headerText }}>
       <PhoneStatusBar c={c} iconColor={c.headerText} />
-      <div className="ch-head" style={{ borderBottom: 'none', padding: '2px 12px 6px', gap: 18 }}>
+      <div className="ch-head" style={{ borderBottom: 'none', padding: '2px 12px 6px', gap: 18, position: 'relative' }}>
         <Icon name="back" size={22} />
-        <div className="nm" style={{ fontSize: 16.5, fontWeight: 800 }}>Post</div>
+        <div className="nm" style={{ fontSize: 16.5, fontWeight: 800, position: 'absolute', left: 0, right: 0, textAlign: 'center', pointerEvents: 'none' }}>Post</div>
         <div style={{ flex: 1 }} />
         <Icon name="more" size={20} />
       </div>
@@ -269,8 +279,8 @@ export function XActivityScreen({ s }: { s: Scene }) {
         })}
       </div>
       <div className="tabbar" style={{ color: c.headerText, borderColor: c.border }}>
-        {[['home', 'Home'], ['search', 'Search'], ['bell', 'Notifications'], ['send', 'Messages']].map(([ic, lb], i) => (
-          <span key={lb} className={`tab ${i === 2 ? 'on' : ''}`}><Icon name={ic} size={21} style={i === 2 ? { fill: c.headerText } : undefined} /><span>{lb}</span></span>
+        {[['home', 'Home'], ['search', 'Search'], ['grok', 'Grok'], ['bell', 'Notifications'], ['send', 'Messages']].map(([ic, lb], i) => (
+          <span key={lb} className={`tab ${i === 3 ? 'on' : ''}`}><Icon name={ic} size={21} style={i === 3 ? { fill: c.headerText } : undefined} /><span>{lb}</span></span>
         ))}
       </div>
     </div>

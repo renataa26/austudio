@@ -75,16 +75,19 @@ const PATHS: Record<string, ReactNode> = {
   gift: <><rect x="3.5" y="8.5" width="17" height="4" rx="1.2" /><path d="M5 12.5V20a1 1 0 001 1h12a1 1 0 001-1v-7.5M12 8.5V21" /><path d="M12 8.5S10.8 4 8 4a2.2 2.2 0 000 4.5zM12 8.5S13.2 4 16 4a2.2 2.2 0 010 4.5z" /></>,
   share2: <><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 13.5V19a1 1 0 01-1 1H6a1 1 0 01-1-1v-11a1 1 0 011-1h5.5" /></>,
   xmark: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
+  grok: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5c3.2 3 4.6 6 4.6 8.5s-1.4 5.5-4.6 8.5" /><path d="M4.5 9.5h15M4.5 14.5h15" /></>,
+  reels: <><rect x="3" y="4" width="18" height="16" rx="3.5" /><path d="M3.5 9h17M8.5 4.2l2.6 4.8M15.5 4.2l2.6 4.8" /><path d="M10.5 12.4l4.5 2.6-4.5 2.6z" fill="currentColor" stroke="none" /></>,
   flag: <><path d="M5 21V4" /><path d="M5 4.5h11l-2 4.2 2 4.3H5" /></>,
   flashlight: <><path d="M9 3h6v3l-1.5 3v10a1.5 1.5 0 01-1.5 1.5h-0A1.5 1.5 0 0110.5 19V9L9 6z" /><path d="M12 12v2" /></>,
 };
 
-export function Icon({ name, size = 20, strokeWidth = 1.7, className, style }: {
-  name: keyof typeof PATHS | string; size?: number; strokeWidth?: number; className?: string; style?: CSSProperties;
+export function Icon({ name, size = 20, strokeWidth = 1.7, className, style, onClick, title }: {
+  name: keyof typeof PATHS | string; size?: number; strokeWidth?: number; className?: string; style?: CSSProperties; onClick?: () => void; title?: string;
 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth}
-      strokeLinecap="round" strokeLinejoin="round" className={className} style={style} aria-hidden>
+      strokeLinecap="round" strokeLinejoin="round" className={className} style={style} onClick={onClick} aria-hidden>
+      {title ? <title>{title}</title> : null}
       {PATHS[name] ?? PATHS.close}
     </svg>
   );

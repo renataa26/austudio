@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { THEMES, PLATFORMS, defaultScene, formatName, uid } from './data';
+import { THEMES, PLATFORMS, defaultScene, displayNeeds, formatName, uid } from './data';
 import type { Cmt, FeedItem, InboxItem, LockNotif, Msg, Notif, Scene } from './data';
 import { Icon } from './icons';
 import { BrandLogo } from './BrandLogo';
@@ -391,18 +391,51 @@ export function CommentsContent({ s, update }: { s: Scene; update: (fn: (d: Scen
 export function StoryContent({ s, update }: { s: Scene; update: (fn: (d: Scene) => void) => void }) {
   const st = s.story;
   const set = (p: Partial<Scene['story']>) => update((d) => { Object.assign(d.story, p); });
+  const stories = st.stories || [];
+  const multi = stories.length > 0;
   return (
     <>
       <div className="fk-card">
-        <div className="fk-card-title"><h3><Icon name="user" size={15} /> Story</h3></div>
+        <div className="fk-card-title"><h3><Icon name="user" size={15} /> Story</h3><span>{multi ? `${stories.length} story` : 'single'}</span></div>
         <div className="fk-col" style={{ gap: 10 }}>
-          <ImageField label="Photo / background" value={st.photo} onChange={(v) => set({ photo: v })} />
-          <Field label="Caption"><textarea className="fk-input" rows={2} value={st.caption} onChange={(e) => set({ caption: e.target.value })} /></Field>
-          <Field label="Music"><input className="fk-input" value={st.music} onChange={(e) => set({ music: e.target.value })} /></Field>
-          <div className="fk-row">
-            <div className="fk-grow"><Field label="Time ago"><input className="fk-input" value={st.time} onChange={(e) => set({ time: e.target.value })} /></Field></div>
-            <div className="fk-grow"><Field label="Progress (0–4)"><input className="fk-input" type="number" min={0} max={4} value={st.progress} onChange={(e) => set({ progress: Math.max(0, Math.min(4, +e.target.value)) })} /></Field></div>
-          </div>
+          {!multi && (
+            <>
+              <ImageField label="Photo / background" value={st.photo} onChange={(v) => set({ photo: v })} />
+              <Field label="Caption"><textarea className="fk-input" rows={2} value={st.caption} onChange={(e) => set({ caption: e.target.value })} /></Field>
+              <Field label="Music"><input className="fk-input" value={st.music} onChange={(e) => set({ music: e.target.value })} /></Field>
+              <div className="fk-row">
+                <div className="fk-grow"><Field label="Time ago"><input className="fk-input" value={st.time} onChange={(e) => set({ time: e.target.value })} /></Field></div>
+                <div className="fk-grow"><Field label="Progress (0–4)"><input className="fk-input" type="number" min={0} max={4} value={st.progress} onChange={(e) => set({ progress: Math.max(0, Math.min(4, +e.target.value)) })} /></Field></div>
+              </div>
+            </>
+          )}
+          <div className="fk-sep" />
+          <div className="fk-card-title" style={{ marginBottom: 2 }}><h3><Icon name="layers" size={15} /> Beberapa story</h3></div>
+          <p className="fk-hint" style={{ margin: 0 }}>Tambahkan beberapa story berurutan — di layar bisa digeser (swipe kiri/kanan) atau tap sisi kiri/kanan untuk pindah.</p>
+          {stories.map((item, i) => (
+            <div key={item.id} className="fk-msg">
+              <div className="fk-row" style={{ justifyContent: 'space-between' }}>
+                <b style={{ fontSize: 12 }}>Story {i + 1}</b>
+                <span className="fk-row" style={{ gap: 4 }}>
+                  <button type="button" className="fk-icon-btn" title="Naik" disabled={i === 0} onClick={() => update((d) => { const arr = d.story.stories!; if (i > 0) [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; })}><Icon name="up" size={14} /></button>
+                  <button type="button" className="fk-icon-btn" title="Turun" disabled={i === stories.length - 1} onClick={() => update((d) => { const arr = d.story.stories!; if (i < arr.length - 1) [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]; })}><Icon name="down" size={14} /></button>
+                  <button type="button" className="fk-icon-btn" title="Hapus" onClick={() => update((d) => { d.story.stories!.splice(i, 1); })}><Icon name="trash" size={14} /></button>
+                </span>
+              </div>
+              <ImageField label="Foto" value={item.photo} onChange={(v) => update((d) => { d.story.stories![i].photo = v; })} />
+              <Field label="Caption"><textarea className="fk-input" rows={2} value={item.caption || ''} onChange={(e) => update((d) => { d.story.stories![i].caption = e.target.value; })} /></Field>
+              <div className="fk-row">
+                <div className="fk-grow"><Field label="Waktu"><input className="fk-input" value={item.time || ''} placeholder="Just now" onChange={(e) => update((d) => { d.story.stories![i].time = e.target.value; })} /></Field></div>
+                <div className="fk-grow"><Field label="Music"><input className="fk-input" value={item.music || ''} onChange={(e) => update((d) => { d.story.stories![i].music = e.target.value; })} /></Field></div>
+              </div>
+            </div>
+          ))}
+          <button type="button" className="fk-btn primary" style={{ width: '100%' }} onClick={() => update((d) => { (d.story.stories ||= []).push({ id: uid(), caption: '', time: 'Just now', music: '' }); })}>
+            <Icon name="plus" size={15} /> Tambah story
+          </button>
+          {multi && (
+            <button type="button" className="fk-btn sm ghost danger" onClick={() => set({ stories: [] })}>Kosongkan daftar (kembali ke story tunggal)</button>
+          )}
           <div className="fk-sep" />
           <ImageField round label="Viewer avatar" value={s.contact.avatar} onChange={(v) => update((d) => { d.contact.avatar = v; })} />
           <Field label="Username"><input className="fk-input" value={s.contact.handle} onChange={(e) => update((d) => { d.contact.handle = e.target.value; })} /></Field>
@@ -543,6 +576,36 @@ export function LiveContent({ s, update }: { s: Scene; update: (fn: (d: Scene) =
 
 export function FeedContent({ s, update }: { s: Scene; update: (fn: (d: Scene) => void) => void }) {
   const patch = (i: number, p: Partial<FeedItem>) => update((d) => { Object.assign(d.feed[i], p); });
+  const multiRef = useRef<HTMLInputElement>(null);
+  if (s.platform === 'pinterest') {
+    /* Pinterest = grid rekomendasi gambar: unggah banyak gambar sekaligus */
+    const addFiles = (files: FileList | null) => {
+      if (!files?.length) return;
+      Array.from(files).forEach((file) => {
+        const fr = new FileReader();
+        fr.onload = () => update((d) => { d.feed.push({ id: uid(), name: 'pin', handle: 'pin', text: '', likes: 0, comments: 0, time: 'now', image: String(fr.result) }); });
+        fr.readAsDataURL(file);
+      });
+    };
+    return (
+      <div className="fk-card">
+        <div className="fk-card-title"><h3><Icon name="image" size={15} /> Pinterest pins</h3><span>{s.feed.length} gambar</span></div>
+        <p className="fk-hint" style={{ margin: '0 0 8px' }}>Unggah banyak gambar sekaligus — tampil sebagai rekomendasi pin di layar.</p>
+        <button type="button" className="fk-btn primary" style={{ width: '100%' }} onClick={() => multiRef.current?.click()}><Icon name="upload" size={15} /> Tambah gambar (bisa banyak)</button>
+        <input ref={multiRef} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.currentTarget.value = ''; }} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 10 }}>
+          {s.feed.map((it, i) => (
+            <div key={it.id} style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--line)', aspectRatio: '3/4', background: 'var(--panel-2)' }}>
+              {it.image ? <img src={it.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: 'var(--text-3)' }}><Icon name="image" size={20} /></div>}
+              <button type="button" title="Hapus pin" onClick={() => update((d) => { d.feed.splice(i, 1); })}
+                style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: '50%', background: 'rgba(0,0,0,.6)', color: '#fff', border: 0, display: 'grid', placeItems: 'center', fontSize: 12 }}>×</button>
+            </div>
+          ))}
+        </div>
+        {!s.feed.length && <p className="fk-hint" style={{ marginTop: 8 }}>Belum ada gambar.</p>}
+      </div>
+    );
+  }
   return (
     <EditableList<FeedItem>
       title="Feed posts"
@@ -1012,6 +1075,20 @@ export function ChannelContent({ s, update }: { s: Scene; update: (fn: (d: Scene
 }
 
 export function CallContent({ s, update }: { s: Scene; update: (fn: (d: Scene) => void) => void }) {
+  if (s.platform === 'discord') {
+    return (
+      <div className="fk-card">
+        <div className="fk-card-title"><h3><Icon name="video" size={15} /> Discord video call</h3><span><BrandLogo id="discord" size={16} /> Discord · 16:9</span></div>
+        <div className="fk-col" style={{ gap: 10 }}>
+          <Field label="Nama peserta"><input className="fk-input" value={s.contact.name} onChange={(ev) => update((d) => { d.contact.name = ev.target.value; })} /></Field>
+          <Field label="Durasi"><input className="fk-input" value={s.videoCall.duration} onChange={(ev) => update((d) => { d.videoCall.duration = ev.target.value; })} /></Field>
+          <ImageField label="Foto video utama (16:9)" value={s.videoCall.otherPhoto} onChange={(v) => update((d) => { d.videoCall.otherPhoto = v; })} />
+          <ImageField label="Foto strip kamera kamu" value={s.videoCall.myPhoto} onChange={(v) => update((d) => { d.videoCall.myPhoto = v; })} />
+          <div className="fk-hint">Foto utama tampil penuh di frame 16:9; strip di bawah menampilkan kamera kamu dan peserta lain seperti layar VC Discord.</div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="fk-card">
       <div className="fk-card-title"><h3><Icon name="phone" size={15} /> Incoming call</h3><span><BrandLogo id={s.platform} size={16} /> {THEMES[s.platform].name}</span></div>
@@ -1021,6 +1098,144 @@ export function CallContent({ s, update }: { s: Scene; update: (fn: (d: Scene) =
         <Field label="Handle / number"><input className="fk-input" value={s.contact.handle} onChange={(ev) => update((d) => { d.contact.handle = ev.target.value; })} /></Field>
         <Toggle label="Verified badge" checked={s.contact.verified} onChange={(v) => update((d) => { d.contact.verified = v; })} />
         <div className="fk-hint">Layar panggilan masuk mengikuti gaya call screen iOS untuk platform ini.</div>
+      </div>
+    </div>
+  );
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Spotify — playlist & blend editors                                  */
+/* ------------------------------------------------------------------ */
+
+export function SpotifyPlaylistContent({ s, update }: { s: Scene; update: (fn: (d: Scene) => void) => void }) {
+  const sp = s.spotify;
+  const set = (p: Partial<Scene['spotify']>) => update((d) => { Object.assign(d.spotify, p); });
+  return (
+    <div className="fk-card">
+      <div className="fk-card-title"><h3><Icon name="music" size={15} /> Spotify playlist</h3><span>{sp.songs.length} lagu</span></div>
+      <div className="fk-col" style={{ gap: 10 }}>
+        <ImageField label="Foto cover playlist" value={sp.playlistCover} onChange={(v) => set({ playlistCover: v })} />
+        <Field label="Nama playlist"><input className="fk-input" value={sp.playlistName} onChange={(e) => set({ playlistName: e.target.value })} /></Field>
+        <Field label="Deskripsi"><textarea className="fk-input" rows={2} value={sp.playlistDesc} onChange={(e) => set({ playlistDesc: e.target.value })} /></Field>
+        <Field label="Pembuat"><input className="fk-input" value={sp.playlistCreator} onChange={(e) => set({ playlistCreator: e.target.value })} /></Field>
+        <div className="fk-label" style={{ marginTop: 2 }}>Lagu (foto album bisa diunggah per lagu)</div>
+        <EditableList<Scene['spotify']['songs'][number]>
+          title="Lagu"
+          items={sp.songs}
+          addLabel="Tambah lagu"
+          onAdd={() => update((d) => { d.spotify.songs.push({ id: uid(), title: 'Judul lagu', artist: 'Artis', dur: '3:00' }); })}
+          onMove={(i, dir) => update((d) => moveItem(d.spotify.songs, i, dir))}
+          onRemove={(i) => update((d) => { d.spotify.songs.splice(i, 1); })}
+          onDuplicate={(i) => update((d) => { d.spotify.songs.splice(i + 1, 0, cloneItem(d.spotify.songs[i], (o) => { o.id = uid(); })); })}
+          render={(song, i) => (
+            <>
+              <div className="fk-row">
+                <ImageField value={song.album} onChange={(v) => update((d) => { d.spotify.songs[i].album = v; })} label="Album" />
+                <input className="fk-input" style={{ width: 60 }} value={song.dur} onChange={(e) => update((d) => { d.spotify.songs[i].dur = e.target.value; })} />
+              </div>
+              <input className="fk-input" value={song.title} placeholder="Judul lagu" onChange={(e) => update((d) => { d.spotify.songs[i].title = e.target.value; })} />
+              <input className="fk-input" value={song.artist} placeholder="Artis" onChange={(e) => update((d) => { d.spotify.songs[i].artist = e.target.value; })} />
+            </>
+          )}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function SpotifyBlendContent({ s, update }: { s: Scene; update: (fn: (d: Scene) => void) => void }) {
+  const sp = s.spotify;
+  const set = (p: Partial<Scene['spotify']>) => update((d) => { Object.assign(d.spotify, p); });
+  return (
+    <>
+      <div className="fk-card">
+        <div className="fk-card-title"><h3><Icon name="heart" size={15} /> Spotify Blend</h3></div>
+        <div className="fk-col" style={{ gap: 10 }}>
+          <ImageField round label="Foto teman (cover blend)" value={sp.blendCover} onChange={(v) => set({ blendCover: v })} />
+          <Field label="Nama blend"><input className="fk-input" value={sp.blendName} onChange={(e) => set({ blendName: e.target.value })} /></Field>
+          <Field label="Dengan"><input className="fk-input" value={sp.blendWith} onChange={(e) => set({ blendWith: e.target.value })} /></Field>
+          <ImageField round label="Foto kamu (avatar profil)" value={s.profile.avatar} onChange={(v) => update((d) => { d.profile.avatar = v; })} />
+        </div>
+      </div>
+      <div style={{ height: 12 }} />
+      <SpotifyPlaylistContent s={s} update={update} />
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+/* BeReal — 2 foto (belakang besar + depan kecil), caption, countdown */
+export function BeRealContent({ s, update }: { s: Scene; update: (fn: (d: Scene) => void) => void }) {
+  const b = s.bereal;
+  const set = (p: Partial<Scene['bereal']>) => update((d) => { Object.assign(d.bereal, p); });
+  return (
+    <div className="fk-card">
+      <div className="fk-card-title"><h3><Icon name="camera" size={15} /> BeReal</h3><span>{s.format === 'capture' ? 'Kamera' : 'Post'}</span></div>
+      <div className="fk-col" style={{ gap: 10 }}>
+        <ImageField label="Foto besar (kamera belakang)" value={b.photo} onChange={(v) => set({ photo: v })} />
+        <ImageField label="Foto kecil inset (kamera depan)" value={b.photoFront} onChange={(v) => set({ photoFront: v })} />
+        <Field label="Caption"><input className="fk-input" value={b.caption} onChange={(e) => set({ caption: e.target.value })} /></Field>
+        <Field label="Countdown (layar kamera)"><input className="fk-input" value={b.countdown} onChange={(e) => set({ countdown: e.target.value })} /></Field>
+        <Field label="Nama / lokasi"><input className="fk-input" value={b.location} onChange={(e) => set({ location: e.target.value })} /></Field>
+      </div>
+    </div>
+  );
+}
+
+/* Saldo — bank / e-wallet: hanya angka saldo yang diganti */
+export function SaldoContent({ s, update }: { s: Scene; update: (fn: (d: Scene) => void) => void }) {
+  const d = s.saldo;
+  const set = (p: Partial<Scene['saldo']>) => update((x) => { Object.assign(x.saldo, p); });
+  return (
+    <div className="fk-card">
+      <div className="fk-card-title"><h3><Icon name="file" size={15} /> Saldo</h3><span>{formatName(s.platform, s.format)}</span></div>
+      <div className="fk-col" style={{ gap: 10 }}>
+        <Field label="Angka saldo (bisa diedit juga langsung di layar)">
+          <input className="fk-input" value={d.amount} onChange={(e) => set({ amount: e.target.value })} placeholder="10.000.000.000" />
+        </Field>
+        <div className="fk-hint">Tulis angka dengan titik pemisah ribuan. Contoh: 10.000.000.000</div>
+        <Field label="Nama pemilik"><input className="fk-input" value={d.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+        <Field label="Nomor rekening / akun"><input className="fk-input" value={d.account} onChange={(e) => set({ account: e.target.value })} /></Field>
+      </div>
+    </div>
+  );
+}
+
+/* Berita — TV live, breaking news, koran */
+export function NewsContent({ s, update }: { s: Scene; update: (fn: (d: Scene) => void) => void }) {
+  const n = s.news;
+  const set = (p: Partial<Scene['news']>) => update((d) => { Object.assign(d.news, p); });
+  return (
+    <div className="fk-card">
+      <div className="fk-card-title"><h3><Icon name="live" size={15} /> Berita</h3><span>{formatName(s.platform, s.format)}</span></div>
+      <div className="fk-col" style={{ gap: 10 }}>
+        {(s.format === 'tv' || s.format === 'breaking' || s.format === 'koran') && (
+          <ImageField label="Foto berita (latar / gambar utama)" value={n.image} onChange={(v) => set({ image: v })} />
+        )}
+        {(s.format === 'tv' || s.format === 'breaking') && (<>
+          <Field label="Badge (breaking)"><input className="fk-input" value={n.badge} onChange={(e) => set({ badge: e.target.value })} /></Field>
+          <Field label="Nama channel (TV)"><input className="fk-input" value={n.channel} onChange={(e) => set({ channel: e.target.value })} /></Field>
+          <Field label="Headline"><textarea className="fk-input" rows={2} value={n.headline} onChange={(e) => set({ headline: e.target.value })} /></Field>
+        </>)}
+        {s.format === 'tv' && (
+          <Field label="Teks banner bawah"><textarea className="fk-input" rows={2} value={n.text} onChange={(e) => set({ text: e.target.value })} /></Field>
+        )}
+        {s.format === 'tv' && (
+          <Field label="Waktu"><input className="fk-input" value={n.time} onChange={(e) => set({ time: e.target.value })} /></Field>
+        )}
+        {s.format === 'breaking' && (<>
+          <Field label="Judul berita"><textarea className="fk-input" rows={2} value={n.title} onChange={(e) => set({ title: e.target.value })} /></Field>
+          <Field label="Isi berita"><textarea className="fk-input" rows={4} value={n.body} onChange={(e) => set({ body: e.target.value })} /></Field>
+          <Field label="Tombol"><input className="fk-input" value={n.button} onChange={(e) => set({ button: e.target.value })} /></Field>
+          <Field label="Handle sosmed"><input className="fk-input" value={n.handle} onChange={(e) => set({ handle: e.target.value })} /></Field>
+        </>)}
+        {s.format === 'koran' && (<>
+          <Field label="Nama koran (masthead)"><input className="fk-input" value={n.masthead} onChange={(e) => set({ masthead: e.target.value })} /></Field>
+          <Field label="Judul berita"><textarea className="fk-input" rows={2} value={n.title} onChange={(e) => set({ title: e.target.value })} /></Field>
+          <Field label="Isi kolom berita"><textarea className="fk-input" rows={6} value={n.columns} onChange={(e) => set({ columns: e.target.value })} /></Field>
+        </>)}
       </div>
     </div>
   );

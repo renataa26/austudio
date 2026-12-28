@@ -2,7 +2,7 @@ import { useContext, useState } from 'react';
 import type { Scene } from './data';
 import { ctxOf, Avatar, Verified, PhoneStatusBar } from './Screens';
 import { Icon } from './icons';
-import { InlineText, EditCtx } from './Inline';
+import { InlineText, EditCtx, useGo } from './Inline';
 
 /* ------------------------------------------------------------------ */
 /* WhatsApp — daftar chat (Inbox)                                      */
@@ -11,6 +11,7 @@ import { InlineText, EditCtx } from './Inline';
 export function WhatsAppChats({ s }: { s: Scene }) {
   const c = ctxOf(s);
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  const go = useGo();
   const dark = c.dark;
   const bg = dark ? '#111b21' : '#ffffff';
   const rowBg = dark ? '#111b21' : '#ffffff';
@@ -53,7 +54,7 @@ export function WhatsAppChats({ s }: { s: Scene }) {
           <span style={{ fontSize: 13, fontWeight: 600, color: '#25d366' }}>{pinned.length}</span>
         </div>
         {rows.map((it) => (
-          <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', background: rowBg }}>
+          <div key={it.id} onClick={() => go?.('chat')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', background: rowBg, cursor: 'pointer' }}>
             <div style={{ position: 'relative', flex: 'none' }}>
               <Avatar src={it.avatar} name={it.name} size={49} bg={dark ? '#2a3942' : '#dfe5e7'} />
             </div>
@@ -293,6 +294,7 @@ export function ContactsScreen({ s }: { s: Scene }) {
 
 export function ImessageInbox({ s }: { s: Scene }) {
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  const go = useGo();
   const c = ctxOf(s);
   const dark = c.dark;
   const bg = dark ? '#000000' : '#ffffff';
@@ -309,7 +311,7 @@ export function ImessageInbox({ s }: { s: Scene }) {
       </div>
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         {s.inbox.slice(0, 5).map((it) => (
-          <div key={it.id} style={{ display: 'flex', gap: 11, padding: '9px 14px', borderBottom: `1px solid ${sep}` }}>
+          <div key={it.id} onClick={() => go?.('chat')} style={{ display: 'flex', gap: 11, padding: '9px 14px', borderBottom: `1px solid ${sep}`, cursor: 'pointer' }}>
             <Avatar src={it.avatar} name={it.name} size={48} bg={it.name.charCodeAt(0) % 2 ? '#34c759' : '#7d7aff'} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -341,10 +343,11 @@ export function ImessageInbox({ s }: { s: Scene }) {
 export function GenericInbox({ s }: { s: Scene }) {
   const c = ctxOf(s), t = c.t;
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  const go = useGo();
   const fg = c.headerText;
   const isTG = t.id === 'telegram';
   const isIG = t.id === 'instagram';
-  const title = isTG ? 'Chats' : isIG ? s.contact.handle.replace(/^@/, '') : t.id === 'discord' ? 'Direct Messages' : t.id === 'linkedin' ? 'Messaging' : t.id === 'snapchat' ? 'Chat' : t.id === 'line' || t.id === 'wechat' ? 'Chats' : 'Chats';
+  const title = isTG ? 'Chats' : isIG ? s.contact.handle.replace(/^@/, '') : t.id === 'discord' ? 'Direct Messages' : t.id === 'linkedin' ? 'Messaging' : t.id === 'snapchat' ? 'Chat' : t.id === 'line' ? 'Chats' : 'Chats';
   return (
     <div className="screen" style={{ background: c.chatBg, color: fg }}>
       <PhoneStatusBar c={c} iconColor={fg} />
@@ -371,7 +374,7 @@ export function GenericInbox({ s }: { s: Scene }) {
       )}
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         {s.inbox.map((it) => (
-          <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '9px 14px' }}>
+          <div key={it.id} onClick={() => go?.('chat')} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '9px 14px', cursor: 'pointer' }}>
             <div style={{ position: 'relative', flex: 'none' }}>
               <Avatar src={it.avatar} name={it.name} size={isIG ? 52 : 50} bg={c.t.brand} />
               {it.online && <span style={{ position: 'absolute', right: 0, bottom: 1, width: 13, height: 13, borderRadius: '50%', background: '#34c759', border: `2px solid ${c.chatBg}` }} />}
@@ -400,6 +403,87 @@ export function GenericInbox({ s }: { s: Scene }) {
             {lb ? <span>{lb}</span> : null}
           </span>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Discord — voice/video call 16:9 dengan foto                         */
+/* ------------------------------------------------------------------ */
+
+export function DiscordVCScreen({ s }: { s: Scene }) {
+  const onUpdate = useContext(EditCtx) ?? (() => {});
+  const vc = s.videoCall;
+  const other = s.contact;
+  const me = s.me;
+  const [muted, setMuted] = useState(false);
+  const [camOff, setCamOff] = useState(false);
+  const [screenShare, setScreenShare] = useState(false);
+  const photo = vc.otherPhoto;
+  return (
+    <div className="screen" style={{ background: '#0b0d10', color: '#f2f3f5' }}>
+      <PhoneStatusBar c={ctxOf(s)} iconColor="#f2f3f5" />
+      {/* header call Discord: nama channel + durasi + ikon sinyal */}
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px 10px' }}>
+        <span style={{ width: 30, height: 30, borderRadius: '50%', background: '#313338', display: 'grid', placeItems: 'center' }}><Icon name="back" size={18} /></span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 14.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
+            <InlineText value={other.name} onChange={(v) => onUpdate((d) => { d.contact.name = v; })} placeholder="Nama" />
+            <span style={{ fontSize: 10.5, fontWeight: 700, background: '#23a55a', borderRadius: 4, padding: '1px 5px' }}>VC</span>
+          </div>
+          <div style={{ fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 4, color: '#b5bac1' }}>
+            <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#23a55a', display: 'inline-block' }} />
+            <InlineText value={vc.duration || '00:42'} onChange={(v) => onUpdate((d) => { d.videoCall.duration = v; })} />
+            <span>· Voice connected</span>
+          </div>
+        </div>
+        <Icon name="signal" size={0} />
+        <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: 2, height: 16 }}>
+          {[6, 10, 13, 16].map((h, i) => <i key={i} style={{ display: 'block', width: 3, height: h, borderRadius: 1, background: i < 3 ? '#23a55a' : '#4e5058' }} />)}
+        </span>
+      </div>
+      {/* video utama 16:9 */}
+      <div style={{ flex: 'none', padding: '0 12px' }}>
+        <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 10, overflow: 'hidden', background: '#111214', boxShadow: '0 8px 24px rgba(0,0,0,.45)' }}>
+          {photo && !camOff ? (
+            <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          ) : (
+            <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'linear-gradient(160deg,#1c2430 0%,#2b3444 55%,#151a22 100%)' }}>
+              <Avatar src={other.avatar} name={other.name} size={84} bg="#5865f2" />
+            </div>
+          )}
+          <span style={{ position: 'absolute', left: 8, bottom: 8, display: 'inline-flex', alignItems: 'center', gap: 5, background: 'rgba(0,0,0,.58)', borderRadius: 6, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>
+            <Icon name="mic" size={12} /> {other.name}
+          </span>
+        </div>
+        {/* strip peserta kecil */}
+        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+          <div style={{ position: 'relative', flex: 1, aspectRatio: '16 / 9', borderRadius: 8, overflow: 'hidden', background: '#1e1f22', border: '1px solid #2b2d31' }}>
+            {vc.myPhoto ? <img src={vc.myPhoto} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}><Avatar src={me.avatar} name={me.name} size={40} bg="#4e5058" /></div>}
+            <span style={{ position: 'absolute', left: 6, bottom: 6, fontSize: 9.5, background: 'rgba(0,0,0,.55)', borderRadius: 5, padding: '2px 6px' }}>{me.name || 'You'}</span>
+          </div>
+          <div style={{ position: 'relative', flex: 1, aspectRatio: '16 / 9', borderRadius: 8, overflow: 'hidden', background: '#1e1f22', border: '1px solid #2b2d31', display: 'grid', placeItems: 'center' }}>
+            <Avatar src="" name="JK" size={40} bg="#5865f2" />
+            <span style={{ position: 'absolute', left: 6, bottom: 6, fontSize: 9.5, background: 'rgba(0,0,0,.55)', borderRadius: 5, padding: '2px 6px' }}>{screenShare ? 'Sharing screen' : 'Jonas'}</span>
+          </div>
+        </div>
+      </div>
+      {/* tombol kontrol Discord: Video · Mute · Share Screen · Leave */}
+      <div style={{ flex: 1 }} />
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '10px 14px 26px' }}>
+        {[
+          { ic: 'video', on: !camOff, label: 'Camera', click: () => setCamOff((v) => !v) },
+          { ic: 'mic', on: !muted, label: 'Mute', click: () => setMuted((v) => !v) },
+          { ic: 'upload', on: screenShare, label: 'Screen', click: () => setScreenShare((v) => !v) },
+        ].map((b) => (
+          <span key={b.label} onClick={b.click} style={{ width: 54, height: 54, borderRadius: '50%', background: '#313338', display: 'grid', placeItems: 'center', color: b.on ? '#f2f3f5' : '#f23f43', border: '1px solid #3f4147' }}>
+            <Icon name={b.ic} size={22} />
+          </span>
+        ))}
+        <span style={{ width: 70, height: 54, borderRadius: 27, background: '#da373c', display: 'grid', placeItems: 'center' }}>
+          <Icon name="phoneOff" size={24} style={{ color: '#fff' }} />
+        </span>
       </div>
     </div>
   );

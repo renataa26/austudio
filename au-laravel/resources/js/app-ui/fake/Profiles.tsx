@@ -1,8 +1,8 @@
-import { useContext } from 'react';
+import { useContext, useRef } from 'react';
 import type { Scene } from './data';
 import { ctxOf, Avatar, Verified, PhoneStatusBar } from './Screens';
 import { Icon } from './icons';
-import { InlineText, EditCtx } from './Inline';
+import { InlineText, EditCtx, useEditable } from './Inline';
 
 /* ------------------------------------------------------------------ */
 /* Profile screen — tampilan berbeda per platform                      */
@@ -40,6 +40,8 @@ function Grid({ n = 12, cols = 3, radius = 0, images }: { n?: number; cols?: num
 export function AppProfileScreen({ s }: { s: Scene }) {
   const c = ctxOf(s), p = s.profile, t = c.t;
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  const setProfileAvatar = (v?: string) => onUpdate((d) => { d.profile.avatar = v; });
+  const setContactAvatar = (v?: string) => onUpdate((d) => { d.contact.avatar = v; });
   const setProfile = (k: 'name' | 'handle' | 'bio' | 'link' | 'followers' | 'following' | 'posts', v: string) => onUpdate((d) => { (d.profile as unknown as Record<string, string>)[k] = v; });
   const fg = c.headerText;
   const bg = c.chatBg;
@@ -57,7 +59,7 @@ export function AppProfileScreen({ s }: { s: Scene }) {
         <div className="scroll">
           <div className="fk-row" style={{ padding: '8px 16px 0', alignItems: 'center', gap: 18 }}>
             <div style={{ position: 'relative' }}>
-              <Avatar src={p.avatar} name={p.name} size={78} bg={c.t.brand} />
+              <Avatar src={p.avatar} name={p.name} size={78} bg={c.t.brand} pick={(v) => setProfileAvatar(v)} />
               <span style={{ position: 'absolute', right: -2, bottom: -4, width: 22, height: 22, borderRadius: '50%', background: accent, color: '#fff', display: 'grid', placeItems: 'center', border: `2px solid ${bg}` }}><Icon name="plus" size={13} strokeWidth={2.4} /></span>
             </div>
             <div style={{ flex: 1, display: 'flex', justifyContent: 'space-around' }}>
@@ -127,7 +129,7 @@ export function AppProfileScreen({ s }: { s: Scene }) {
                 <Stat n={p.posts} label="Likes" size={15} onEdit={(v) => setProfile('posts', v)} />
               </div>
             </div>
-            <Avatar src={p.avatar} name={p.name} size={78} bg={c.t.brand} />
+            <Avatar src={p.avatar} name={p.name} size={78} bg={c.t.brand} pick={(v) => setProfileAvatar(v)} />
           </div>
           <div className="fk-row" style={{ gap: 6, padding: '12px 16px 0' }}>
             <div style={{ flex: 1, height: 34, borderRadius: 8, background: accent, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700 }}>Follow</div>
@@ -182,7 +184,7 @@ export function AppProfileScreen({ s }: { s: Scene }) {
           {/* avatar, tombol Edit profile / Follow, ikon notif */}
           <div style={{ padding: '0 16px', marginTop: -40, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
             <div style={{ border: `4px solid ${bg}`, borderRadius: '50%', boxSizing: 'content-box' }}>
-              <Avatar src={p.avatar} name={p.name} size={72} bg={c.t.brand} />
+              <Avatar src={p.avatar} name={p.name} size={72} bg={c.t.brand} pick={(v) => setProfileAvatar(v)} />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
               <span style={{ width: 32, height: 32, borderRadius: '50%', border: `1px solid ${c.border}`, display: 'grid', placeItems: 'center' }}><Icon name="bell" size={16} /></span>
@@ -301,7 +303,7 @@ export function AppProfileScreen({ s }: { s: Scene }) {
           <div style={{ background: bg, paddingBottom: 12 }}>
             <div style={{ height: 100, background: p.banner ? `url(${p.banner}) center/cover` : 'linear-gradient(120deg,#3a4a66,#7b8aa6)' }} />
             <div style={{ padding: '0 14px', marginTop: -40, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-              <div style={{ border: `3px solid ${bg}`, borderRadius: '50%' }}><Avatar src={p.avatar} name={p.name} size={84} bg={c.t.brand} /></div>
+              <div style={{ border: `3px solid ${bg}`, borderRadius: '50%' }}><Avatar src={p.avatar} name={p.name} size={84} bg={c.t.brand} pick={(v) => setProfileAvatar(v)} /></div>
               <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
                 <div style={{ height: 30, padding: '0 12px', borderRadius: 8, background: '#1877f2', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12.5, fontWeight: 700 }}>+ Add to story</div>
               </div>
@@ -357,7 +359,7 @@ export function AppProfileScreen({ s }: { s: Scene }) {
           <div style={{ background: c.dark ? '#1d2226' : '#fff', margin: '0 0 8px' }}>
             <div style={{ height: 78, background: p.banner ? `url(${p.banner}) center/cover` : 'linear-gradient(120deg,#0a66c2,#4a8fd6)' }} />
             <div style={{ padding: '0 16px', marginTop: -34 }}>
-              <div style={{ border: '3px solid #fff', borderRadius: '50%', width: 76, height: 76 }}><Avatar src={p.avatar} name={p.name} size={70} bg={c.t.brand} /></div>
+              <div style={{ border: '3px solid #fff', borderRadius: '50%', width: 76, height: 76 }}><Avatar src={p.avatar} name={p.name} size={70} bg={c.t.brand} pick={(v) => setProfileAvatar(v)} /></div>
             </div>
             <div style={{ padding: '8px 16px 12px' }}>
               <div style={{ fontSize: 17, fontWeight: 700 }}>{<InlineText value={p.name} onChange={(v) => setProfile('name', v)} />}</div>
@@ -418,7 +420,9 @@ export function AppProfileScreen({ s }: { s: Scene }) {
           <div style={{ padding: '20px 18px 0', fontSize: 13, fontWeight: 700 }}>Popular</div>
           {s.feed.map((it, i) => (
             <div key={it.id} className="fk-row" style={{ padding: '10px 18px', gap: 12 }}>
-              <div style={{ width: 44, height: 44, borderRadius: 6, background: `linear-gradient(140deg,hsl(${i * 80 + 20} 55% 58%),hsl(${i * 80 + 60} 55% 36%))`, flex: 'none' }} />
+              <div style={{ width: 44, height: 44, borderRadius: 6, overflow: 'hidden', background: `linear-gradient(140deg,hsl(${i * 80 + 20} 55% 58%),hsl(${i * 80 + 60} 55% 36%))`, flex: 'none' }}>
+                {it.image && <img src={it.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
+              </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.text.slice(0, 32)}</div>
                 <div style={{ fontSize: 11.5, opacity: .6 }}>{it.likes.toLocaleString()}</div>
@@ -439,15 +443,16 @@ export function AppProfileScreen({ s }: { s: Scene }) {
     );
   }
 
+
   /* ---------------- Discord ---------------- */
   if (t.id === 'discord') {
     return (
       <div className="screen" style={{ background: '#313338', color: '#f2f3f5' }}>
-        <div style={{ background: '#1e1f22' }}><PhoneStatusBar c={c} iconColor="#f2f3f5" /></div>
+        <PhoneStatusBar c={c} iconColor="#f2f3f5" />
         <div className="scroll">
           <div style={{ height: 86, background: p.banner ? `url(${p.banner}) center/cover` : 'linear-gradient(120deg,#5865f2,#a05cf5 70%,#2f3136)' }} />
           <div style={{ padding: '0 16px', marginTop: -34, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-            <div style={{ border: '4px solid #313338', borderRadius: '50%' }}><Avatar src={p.avatar} name={p.name} size={70} bg={c.t.brand} /></div>
+            <div style={{ border: '4px solid #313338', borderRadius: '50%' }}><Avatar src={p.avatar} name={p.name} size={70} bg={c.t.brand} pick={(v) => setProfileAvatar(v)} /></div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 6, fontSize: 12, fontWeight: 600 }}>
               <div style={{ height: 28, padding: '0 10px', borderRadius: 6, background: '#4e5058', display: 'grid', placeItems: 'center' }}>Message</div>
               <div style={{ height: 28, padding: '0 10px', borderRadius: 6, background: '#5865f2', display: 'grid', placeItems: 'center' }}>Add Friend</div>
@@ -580,7 +585,7 @@ export function AppProfileScreen({ s }: { s: Scene }) {
       </div>
       <div className="scroll">
         <div style={{ textAlign: 'center', padding: '12px 20px 0' }}>
-          <Avatar src={p.avatar} name={p.name} size={84} bg={c.t.brand} />
+          <Avatar src={p.avatar} name={p.name} size={84} bg={c.t.brand} pick={(v) => setProfileAvatar(v)} />
           <div style={{ fontSize: 17, fontWeight: 700, marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>{<InlineText value={p.name} onChange={(v) => setProfile('name', v)} />} {p.verified && <Verified size={14} />}</div>
           <div style={{ fontSize: 12.5, opacity: .6 }}>{<InlineText value={p.handle} onChange={(v) => setProfile('handle', v)} />}</div>
         </div>
@@ -602,6 +607,141 @@ export function AppProfileScreen({ s }: { s: Scene }) {
         {['home', 'search', 'plus', 'heart', 'user'].map((n, i) => (
           <span key={n} className={`tab ${i === 4 ? 'on' : ''}`}><Icon name={n} size={21} /></span>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Spotify — Playlist & Blend                                          */
+/* ------------------------------------------------------------------ */
+
+function SpotifyTrackRow({ s, i }: { s: Scene; i: number }) {
+  const onUpdate = useContext(EditCtx) ?? (() => {});
+  const editable = useEditable();
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const song = s.spotify.songs[i];
+  const pickCover = (f?: File) => {
+    if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => onUpdate((d) => { d.spotify.songs[i].album = String(fr.result); });
+    fr.readAsDataURL(f);
+  };
+  return (
+    <div className="fk-row" style={{ padding: '7px 16px', gap: 12 }}>
+      <div onClick={() => editable && fileRef.current?.click()} style={{ width: 44, height: 44, borderRadius: 4, overflow: 'hidden', flex: 'none', cursor: editable ? 'copy' : undefined, background: `linear-gradient(140deg,hsl(${i * 55 + 90} 45% 52%),hsl(${i * 55 + 130} 45% 30%))` }}>
+        {song.album && <img src={song.album} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
+        {editable && <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { pickCover(e.target.files?.[0]); e.currentTarget.value = ''; }} />}
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <InlineText value={song.title} onChange={(v) => onUpdate((d) => { d.spotify.songs[i].title = v; })} placeholder="Judul lagu" />
+        </div>
+        <div style={{ fontSize: 11.5, opacity: .6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <InlineText value={song.artist} onChange={(v) => onUpdate((d) => { d.spotify.songs[i].artist = v; })} placeholder="Artis" />
+        </div>
+      </div>
+      <span style={{ fontSize: 11, opacity: .55, flex: 'none' }}>{song.dur}</span>
+    </div>
+  );
+}
+
+export function SpotifyPlaylistScreen({ s }: { s: Scene }) {
+  const c = ctxOf(s);
+  const onUpdate = useContext(EditCtx) ?? (() => {});
+  const sp = s.spotify;
+  return (
+    <div className="screen" style={{ background: 'linear-gradient(180deg,#2a4d3f 0%,#121212 42%)', color: '#fff' }}>
+      <PhoneStatusBar c={c} iconColor="#fff" />
+      <div className="ch-head" style={{ borderBottom: 'none', paddingBottom: 2 }}>
+        <Icon name="back" size={22} />
+        <div style={{ flex: 1 }} />
+        <Icon name="more" size={21} />
+      </div>
+      <div className="scroll">
+        <div style={{ display: 'flex', gap: 14, padding: '8px 16px 0', alignItems: 'flex-end' }}>
+          <div style={{ width: 118, height: 118, borderRadius: 6, overflow: 'hidden', flex: 'none', boxShadow: '0 14px 38px rgba(0,0,0,.55)', background: 'linear-gradient(140deg,#1db954,#0b5c2c)', display: 'grid', placeItems: 'center' }}>
+            {sp.playlistCover ? <img src={sp.playlistCover} alt="" onClick={(e) => { const el = (e.currentTarget.parentElement as HTMLElement).querySelector('input[type=file]') as HTMLInputElement | null; el ? el.click() : null; }} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', cursor: 'copy' }} /> : <Icon name="music" size={38} style={{ color: 'rgba(255,255,255,.55)' }} />}
+          </div>
+          <div style={{ flex: 1, minWidth: 0, paddingBottom: 4 }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', opacity: .75 }}>Playlist</div>
+            <div style={{ fontSize: 20, fontWeight: 800, lineHeight: 1.15, marginTop: 6 }}>
+              <InlineText value={sp.playlistName} onChange={(v) => onUpdate((d) => { d.spotify.playlistName = v; })} placeholder="Nama playlist" />
+            </div>
+            <div style={{ fontSize: 11, opacity: .7, marginTop: 8, lineHeight: 1.4 }}>
+              <InlineText value={sp.playlistDesc} onChange={(v) => onUpdate((d) => { d.spotify.playlistDesc = v; })} placeholder="Deskripsi playlist" />
+            </div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px 4px', fontSize: 11, opacity: .75 }}>
+          <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#1db954', color: '#000', display: 'grid', placeItems: 'center', fontSize: 10, fontWeight: 800 }}>A</span>
+          <b style={{ fontWeight: 700 }}><InlineText value={sp.playlistCreator} onChange={(v) => onUpdate((d) => { d.spotify.playlistCreator = v; })} placeholder="Pembuat" /></b>
+          <span>· {sp.songs.length} lagu</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '10px 16px' }}>
+          <span style={{ width: 46, height: 46, borderRadius: '50%', background: '#1ed760', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name="play" size={22} style={{ color: '#0b0b0b' }} /></span>
+          <Icon name="download" size={20} style={{ opacity: .75 }} />
+          <div style={{ flex: 1 }} />
+          <Icon name="plus" size={20} style={{ opacity: .75 }} />
+        </div>
+        {sp.songs.map((_, i) => <SpotifyTrackRow key={s.spotify.songs[i].id} s={s} i={i} />)}
+      </div>
+      <div style={{ flex: 'none', margin: '0 10px 10px', padding: '8px 10px 20px', borderRadius: 12, background: '#1db954', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ width: 34, height: 34, borderRadius: 6, background: '#121212', display: 'grid', placeItems: 'center' }}><Icon name="music" size={16} style={{ color: '#fff' }} /></div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#0b0b0b' }}><InlineText value={sp.songs[0]?.title ?? 'Golden Hour'} onChange={(v) => onUpdate((d) => { if (d.spotify.songs[0]) d.spotify.songs[0].title = v; })} /></div>
+          <div style={{ fontSize: 10.5, color: 'rgba(0,0,0,.65)' }}>{sp.songs[0]?.artist}</div>
+        </div>
+        <Icon name="play" size={20} style={{ color: '#0b0b0b' }} />
+      </div>
+    </div>
+  );
+}
+
+export function SpotifyBlendScreen({ s }: { s: Scene }) {
+  const c = ctxOf(s);
+  const onUpdate = useContext(EditCtx) ?? (() => {});
+  const sp = s.spotify;
+  return (
+    <div className="screen" style={{ background: 'linear-gradient(180deg,#4a2a5e 0%,#1b1b2f 48%,#121212 78%)', color: '#fff' }}>
+      <PhoneStatusBar c={c} iconColor="#fff" />
+      <div className="ch-head" style={{ borderBottom: 'none', paddingBottom: 2 }}>
+        <Icon name="back" size={22} />
+        <div style={{ flex: 1 }} />
+        <Icon name="more" size={21} />
+      </div>
+      <div className="scroll">
+        <div style={{ textAlign: 'center', padding: '16px 20px 0' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center' }}>
+            <div style={{ width: 108, height: 108, borderRadius: '50%', overflow: 'hidden', border: '3px solid #1ed760', background: '#28324e', display: 'grid', placeItems: 'center', zIndex: 1 }}>
+              {s.profile.avatar ? <img src={s.profile.avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <Icon name="user" size={40} />}
+            </div>
+            <div style={{ width: 108, height: 108, borderRadius: '50%', overflow: 'hidden', border: '3px solid #ff6ec7', background: '#3d2a4a', display: 'grid', placeItems: 'center', marginLeft: -22 }}>
+              {sp.blendCover ? <img src={sp.blendCover} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <Icon name="heart" size={40} />}
+            </div>
+          </div>
+          <div style={{ fontSize: 24, fontWeight: 800, marginTop: 18 }}>
+            <InlineText value={sp.blendName} onChange={(v) => onUpdate((d) => { d.spotify.blendName = v; })} placeholder="Blend" />
+          </div>
+          <div style={{ fontSize: 12.5, opacity: .75, marginTop: 6, lineHeight: 1.5 }}>
+            Kamu &amp; <InlineText value={sp.blendWith} onChange={(v) => onUpdate((d) => { d.spotify.blendWith = v; })} placeholder="Nama teman" />
+          </div>
+          <div style={{ fontSize: 11, opacity: .55, marginTop: 4 }}>{sp.songs.length} lagu · diperbarui setiap hari</div>
+          <div className="fk-row" style={{ gap: 8, marginTop: 14, justifyContent: 'center' }}>
+            <div style={{ height: 36, padding: '0 18px', borderRadius: 99, background: '#1ed760', color: '#000', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700 }}>Play blend</div>
+            <div style={{ width: 36, height: 36, borderRadius: '50%', border: '1px solid rgba(255,255,255,.45)', display: 'grid', placeItems: 'center' }}><Icon name="more" size={17} /></div>
+          </div>
+        </div>
+        <div style={{ padding: '20px 18px 0', fontSize: 13, fontWeight: 700 }}>Lagu yang cocok untuk kalian</div>
+        {sp.songs.map((_, i) => <SpotifyTrackRow key={s.spotify.songs[i].id} s={s} i={i} />)}
+      </div>
+      <div style={{ flex: 'none', margin: '0 10px 10px', padding: '8px 10px 20px', borderRadius: 12, background: '#ff6ec7', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ width: 34, height: 34, borderRadius: 6, background: '#121212', display: 'grid', placeItems: 'center' }}><Icon name="music" size={16} style={{ color: '#fff' }} /></div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#0b0b0b' }}><InlineText value={sp.songs[0]?.title ?? 'Golden Hour'} onChange={(v) => onUpdate((d) => { if (d.spotify.songs[0]) d.spotify.songs[0].title = v; })} /></div>
+          <div style={{ fontSize: 10.5, color: 'rgba(0,0,0,.65)' }}>{sp.songs[0]?.artist}</div>
+        </div>
+        <Icon name="play" size={20} style={{ color: '#0b0b0b' }} />
       </div>
     </div>
   );

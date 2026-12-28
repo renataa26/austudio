@@ -1,15 +1,16 @@
-import { useContext, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { THEMES, deviceSize } from './data';
+import { THEMES, deviceSize, uid } from './data';
 import type { Cmt, Msg, PlatformId, Scene, Theme } from './data';
 import { Icon, SignalBars, WifiGlyph, BatteryGlyph } from './icons';
-import { AppProfileScreen } from './Profiles';
-import { WhatsAppChats, CallsScreen, VideoCallScreen, ContactsScreen, ImessageInbox, GenericInbox } from './Inboxes';
-import { InlineText, EditCtx } from './Inline';
+import { AppProfileScreen, SpotifyPlaylistScreen, SpotifyBlendScreen } from './Profiles';
+import { WhatsAppChats, CallsScreen, VideoCallScreen, ContactsScreen, ImessageInbox, GenericInbox, DiscordVCScreen } from './Inboxes';
+import { InlineText, EditCtx, useEditable, useGo } from './Inline';
 import { BrandLogo } from './BrandLogo';
 import { IncomingCallScreen, NoticeScreen, ReplyChainScreen, EmailScreen } from './Formats';
 import { XChatScreen, XRepliesScreen, XThreadScreen, XActivityScreen, XBlockScreen } from './XScreens';
 import { TelegramChatScreen, SnapChatScreen, SnapStoryScreen, SnapProfileScreen, TelegramProfileScreen, TelegramChatsScreen, TelegramChannelScreen } from './SnapTgScreens';
+import { BeRealPostScreen, BeRealCaptureScreen, SaldoScreen, NewsTvScreen, NewsBreakingScreen, NewsPaperScreen } from './ExtraScreens';
 import { IOSAppIcon, IOS_DOCK_APPS } from './IOSApps';
 import { IOSWidget, IOS_WIDGETS } from './HomeWidgets';
 
@@ -63,10 +64,92 @@ export function ctxOf(s: Scene): Ctx {
   };
 }
 
-export function Avatar({ src, name, size = 34, bg = '#b9c0cc' }: { src?: string; name: string; size?: number; bg?: string }) {
-  if (src) return <img src={src} alt="" className="ch-ava" style={{ width: size, height: size }} />;
+export function Avatar({ src, name, size = 34, bg = '#b9c0cc', pick }: { src?: string; name: string; size?: number; bg?: string; pick?: (v: string | undefined) => void }) {
+  const editable = useEditable();
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const onPick = (f?: File) => {
+    if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => pick?.(String(fr.result));
+    fr.readAsDataURL(f);
+  };
+  const clickable = editable && !!pick;
+  const common = clickable ? { style: { cursor: 'copy' as const }, title: 'Klik untuk ganti foto', onClick: (e: { stopPropagation: () => void }) => { e.stopPropagation(); fileRef.current?.click(); } } : {};
+  if (src) {
+    return (
+      <>
+        <img src={src} alt="" className="ch-ava" {...common} style={{ width: size, height: size, ...(clickable ? { cursor: 'copy' } : {}) }} />
+        {clickable && <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { onPick(e.target.files?.[0]); e.currentTarget.value = ''; }} />}
+      </>
+    );
+  }
   const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
-  return <span className="ch-ava" style={{ width: size, height: size, background: bg, fontSize: Math.round(size * 0.38) }}>{initials}</span>;
+  return (
+    <>
+      <span className="ch-ava" {...common} style={{ width: size, height: size, background: bg, fontSize: Math.round(size * 0.38), ...(clickable ? { cursor: 'copy' } : {}) }}>{initials}</span>
+      {clickable && <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { onPick(e.target.files?.[0]); e.currentTarget.value = ''; }} />}
+    </>
+  );
+}
+
+
+/** Gambar yang bisa diganti langsung dari layar: klik → pilih file → ganti. */
+export function EditableImg({ src, onPick, style, alt = '', className, fallback }: {
+  src?: string; onPick: (v: string | undefined) => void; style?: CSSProperties; alt?: string; className?: string;
+  fallback?: ReactNode;
+}) {
+  const editable = useEditable();
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const pick = (f?: File) => {
+    if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => onPick(String(fr.result));
+    fr.readAsDataURL(f);
+  };
+  const cls = `${className || ''} ${editable ? 'editable-img' : ''}`;
+  return (
+    <>
+      {src ? (
+        <img src={src} alt={alt} className={cls} style={style} onClick={(e) => { if (editable) { e.stopPropagation(); fileRef.current?.click(); } }} />
+      ) : (
+        <div className={cls} style={{ ...style, display: 'grid', placeItems: 'center', cursor: 'pointer' }} onClick={(e) => { if (e.target === e.currentTarget && !editable) return; if (editable) { e.stopPropagation(); fileRef.current?.click(); } }}>
+          {fallback || <span style={{ opacity: .3 }}><Icon name="image" size={40} /></span>}
+        </div>
+      )}
+      {editable && <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.currentTarget.value = ''; }} />}
+    </>
+  );
+}
+
+
+
+/** Deck story: gabungkan st.stories (banyak) atau satu story tunggal; bisa digeser (swipe/tap). */
+function useStoryDeck(s: Scene) {
+  const st = s.story;
+  const items = st.stories && st.stories.length
+    ? st.stories
+    : [{ id: 'single', photo: st.photo, caption: st.caption, time: st.time, music: st.music }];
+  const [rawIdx, setIdx] = useState(0);
+  const idx = Math.min(rawIdx, items.length - 1);
+  const cur = items[idx];
+  const next = () => setIdx((i) => Math.min(i + 1, items.length - 1));
+  const prev = () => setIdx((i) => Math.max(i - 1, 0));
+  return { items, idx, cur, setIdx, next, prev, multi: items.length > 1 };
+}
+
+/** Hook sederhana: klik area gambar → pilih file → ganti gambar di layar. */
+function useImagePicker(onPick: (dataUrl: string) => void) {
+  const editable = useEditable();
+  const ref = useRef<HTMLInputElement | null>(null);
+  const el = editable ? (
+    <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => {
+      const f = e.target.files?.[0];
+      if (f) { const fr = new FileReader(); fr.onload = () => onPick(String(fr.result)); fr.readAsDataURL(f); }
+      e.currentTarget.value = '';
+    }} />
+  ) : null;
+  const open = () => ref.current?.click();
+  return { open, el, editable };
 }
 
 export function Verified({ color = '#1d9bf0', size = 13 }: { color?: string; size?: number }) {
@@ -86,14 +169,9 @@ export function PhoneStatusBar({ c, iconColor }: { c: Ctx; iconColor: string }) 
   const s = c.s.status;
   if (!s.show) return null;
   const android = c.s.device.kind === 'android';
-  /* status bar punya latar sendiri agar tidak menyatu dengan konten/foto di bawahnya */
-  const fmt = c.s.format;
-  let sbBg: string | undefined = c.headerBg;
-  if (fmt === 'story' || fmt === 'screens' || fmt === 'live') sbBg = '#000000';
-  if (fmt === 'videoCall' || fmt === 'calls') sbBg = 'rgba(0,0,0,.42)';
-  if (fmt === 'screens' && c.s.screens.kind === 'lock') sbBg = undefined;
+  /* status bar transparan: menyatu dengan latar layar (tanpa panel belakang) */
   return (
-    <div className={`sb ${android ? 'android' : ''}`} style={{ color: iconColor, background: sbBg }}>
+    <div className={`sb ${android ? 'android' : ''}`} style={{ color: iconColor, background: 'transparent' }}>
       <span>{s.clock}</span>
       <span className="right">
         {android && s.carrier && <span className="net" style={{ fontWeight: 500 }}>{s.carrier}</span>}
@@ -200,48 +278,63 @@ function ChatComposer({ c, wallpaper }: { c: Ctx; wallpaper: boolean }) {
   const { t } = c;
   const onUpdateC = useContext(EditCtx) ?? (() => {});
   const dark = c.dark;
-  if (t.headerStyle === 'discord') {
+  const tx = dark ? '#f5f5f5' : '#262626';
+  const send = () => {
+    const text = (c.s.composerText ?? '').trim();
+    if (!text) return;
+    onUpdateC((d) => {
+      d.messages.push({ id: uid(), side: 'out', kind: 'text', text, time: d.status.clock, status: 'read' });
+      d.composerText = '';
+    });
+  };
+
+  /* Discord: pill abu gelap "Message @user" di dalam channel */
+  if (t.id === 'discord') {
     return (
-      <div className="ch-comp" style={{ paddingBottom: 22 }}>
-        <div className="inp" style={{ borderRadius: 8, background: dark ? '#383a40' : '#ececef', border: 0 }}>
-          <span>Message #studio</span>
+      <div className="ch-comp" style={{ paddingBottom: 22, background: '#313338' }}>
+        <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#383a40', display: 'grid', placeItems: 'center', color: '#b5bac1', flex: 'none' }}><Icon name="plus" size={20} /></div>
+        <div style={{ flex: 1, height: 40, borderRadius: 8, background: '#383a40', display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', fontSize: 14, color: '#949ba4' }}>
+          <span style={{ flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} onEnter={send} placeholder={`Message #${(c.s.contact.handle || 'studio').replace(/^#?/, '')}`} /></span>
+          <Icon name="gallery" size={20} /><Icon name="gift" size={20} /><Icon name="smile" size={20} />
         </div>
       </div>
     );
   }
+
+  /* WhatsApp: tombol + hijau, pill putih "Message" dengan kamera & stiker, tombol mic hijau */
   if (t.id === 'whatsapp') {
-    const wiBg = dark ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.055)';
-    const tx = dark ? '#e9edef' : '#111b21';
     return (
       <div className="ch-comp" style={{ background: wallpaper ? 'transparent' : dark ? '#1f2c33' : '#f0f2f2', paddingBottom: 26, position: 'relative', zIndex: 1 }}>
         <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#25d366', color: '#fff' }}>
           <Icon name="plus" size={24} strokeWidth={2.4} />
         </span>
-        <div className="inp" style={{ background: dark ? '#2a3942' : '#fff', color: tx, border: 'none', boxShadow: dark ? 'none' : '0 1px 2px rgba(11,20,26,.12)', height: 38, borderRadius: 19 }}>
-          <span style={{ opacity: 1, flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} placeholder="Message" /></span>
+        <div className="inp" style={{ background: dark ? '#2a3942' : '#fff', color: dark ? '#e9edef' : '#111b21', border: 'none', boxShadow: dark ? 'none' : '0 1px 2px rgba(11,20,26,.12)', height: 38, borderRadius: 19 }}>
+          <span style={{ opacity: 1, flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} onEnter={send} placeholder="Message" /></span>
           <Icon name="camera" size={19} style={{ color: dark ? '#8696a0' : '#667781' }} />
           <Icon name="sticker" size={19} style={{ color: dark ? '#8696a0' : '#667781', marginLeft: 9 }} />
         </div>
-        <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#25d366', color: '#fff' }}>
-          <Icon name="send" size={19} strokeWidth={1.9} />
+        <span onClick={send} style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#25d366', color: '#fff', cursor: 'pointer' }}>
+          <Icon name="mic" size={20} />
         </span>
-        <span style={{ display: 'none', background: wiBg }} />
       </div>
     );
   }
+
+  /* iMessage: tombol + abu, pill "iMessage" dengan ikon mic di dalam */
   if (t.id === 'imessage') {
     return (
       <div className="ch-comp" style={{ paddingBottom: 26 }}>
         <span className="round" style={{ background: dark ? '#26252a' : '#e9e9eb', color: dark ? '#98989f' : '#1c1c1e' }}><Icon name="plus" size={19} /></span>
         <div className="inp" style={{ borderRadius: 19, color: dark ? '#8e8e93' : '#8e8e93', border: 'none', background: dark ? '#26252a' : '#fff', boxShadow: dark ? 'none' : '0 1px 1px rgba(0,0,0,.1)' }}>
-          <span style={{ flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} placeholder="iMessage" /></span>
+          <span style={{ flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} onEnter={send} placeholder="iMessage" /></span>
           <Icon name="mic" size={16} />
         </div>
       </div>
     );
   }
+
+  /* Instagram DM: + dan kamera bulat, pill "Message…" dengan galeri/stiker/heart, tombol send biru */
   if (t.id === 'instagram') {
-    const tx = dark ? '#f5f5f5' : '#262626';
     return (
       <div className="ch-comp" style={{ paddingBottom: 26, borderTop: `1px solid ${c.border}`, background: wallpaper ? 'transparent' : c.chatBg, position: 'relative', zIndex: 1 }}>
         <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: dark ? '#262626' : '#efefef', color: tx }}>
@@ -250,43 +343,71 @@ function ChatComposer({ c, wallpaper }: { c: Ctx; wallpaper: boolean }) {
         <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: dark ? '#262626' : '#efefef', color: tx }}>
           <Icon name="camera" size={20} />
         </span>
-        <div className="inp" style={{ color: dark ? '#8e8e93' : '#8e8e93', border: `1px solid ${c.border}`, borderRadius: 19, height: 38 }}>
-          <span style={{ flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} placeholder="Message…" /></span>
+        <div className="inp" style={{ color: '#8e8e93', border: `1px solid ${c.border}`, borderRadius: 19, height: 38 }}>
+          <span style={{ flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} onEnter={send} placeholder="Message…" /></span>
           <Icon name="image" size={18} />
           <Icon name="sticker" size={18} style={{ marginLeft: 8 }} />
           <Icon name="heart" size={18} style={{ marginLeft: 8 }} />
         </div>
-        <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#0095f6', color: '#fff' }}>
+        <span onClick={send} style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#0095f6', color: '#fff', cursor: 'pointer' }}>
           <Icon name="send" size={19} strokeWidth={1.9} />
         </span>
       </div>
     );
   }
-  if (t.id === 'tiktok' || t.id === 'messenger' || t.id === 'discord' || t.id === 'x' || t.id === 'telegram' || t.id === 'facebook' || t.id === 'snapchat' || t.id === 'linkedin') {
+
+  /* Messenger: + dan galeri bulat biru muda, pill "Message" + kamera/mic, tombol like biru */
+  if (t.id === 'messenger') {
     return (
-      <div className="ch-comp" style={{ paddingBottom: 26, borderTop: `1px solid ${c.border}`, background: wallpaper ? 'transparent' : c.chatBg, position: 'relative', zIndex: 1 }}>
-        <span className="round" style={{ background: c.accent, color: '#fff' }}>
-          <Icon name="plus" size={20} />
-        </span>
-        <div className="inp" style={{ color: c.headerText, opacity: 1, borderColor: c.border, borderRadius: 19 }}>
-          <span style={{ flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} placeholder="Message…" /></span>
+      <div className="ch-comp" style={{ paddingBottom: 26, background: wallpaper ? 'transparent' : c.chatBg, position: 'relative', zIndex: 1 }}>
+        <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#0084ff', color: '#fff' }}><Icon name="plus" size={21} strokeWidth={2.2} /></span>
+        <div className="inp" style={{ color: '#8e8e93', border: `1px solid ${c.border}`, borderRadius: 19, height: 38 }}>
+          <span style={{ flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} onEnter={send} placeholder="Message…" /></span>
           <Icon name="image" size={18} />
           <Icon name="camera" size={18} style={{ marginLeft: 8 }} />
+          <Icon name="mic" size={18} style={{ marginLeft: 8 }} />
         </div>
-        <span className="round" style={{ background: c.accent, color: '#fff' }}>
-          <Icon name="send" size={16} />
-        </span>
+        <span onClick={send} style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#0084ff', color: '#fff', cursor: 'pointer' }}><Icon name="heart" size={17} /></span>
       </div>
     );
   }
+
+  /* X DM: pill "Start a new message" + ikon galeri, bulat kanan biru */
+  if (t.id === 'x') {
+    return (
+      <div className="ch-comp" style={{ paddingBottom: 26, borderTop: `1px solid ${c.border}`, background: wallpaper ? 'transparent' : c.chatBg, position: 'relative', zIndex: 1 }}>
+        <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: dark ? '#2f3336' : '#eff3f4', color: c.headerText }}><Icon name="image" size={19} /></span>
+        <div className="inp" style={{ color: '#8b98a5', borderRadius: 20, border: `1px solid ${c.border}`, height: 38 }}>
+          <span style={{ flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} onEnter={send} placeholder="Start a new message" /></span>
+        </div>
+        <span onClick={send} style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#1d9bf0', color: '#fff', cursor: 'pointer' }}><Icon name="send" size={17} strokeWidth={1.9} /></span>
+      </div>
+    );
+  }
+
+  /* LinkedIn Messaging: pill "Write a message…" dengan ikon galeri + tombol send biru */
+  if (t.id === 'linkedin') {
+    return (
+      <div className="ch-comp" style={{ paddingBottom: 26, borderTop: `1px solid ${c.border}`, background: wallpaper ? 'transparent' : c.chatBg, position: 'relative', zIndex: 1 }}>
+        <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: dark ? '#38434f' : '#eef3f8', color: '#0a66c2' }}><Icon name="plus" size={20} /></span>
+        <div className="inp" style={{ color: dark ? '#a3adb8' : '#666666', border: `1px solid ${c.border}`, borderRadius: 20, height: 38 }}>
+          <span style={{ flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} onEnter={send} placeholder="Write a message…" /></span>
+          <Icon name="image" size={18} />
+          <Icon name="sticker" size={18} style={{ marginLeft: 8 }} />
+        </div>
+        <span onClick={send} style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: '#0a66c2', color: '#fff', cursor: 'pointer' }}><Icon name="send" size={17} strokeWidth={1.9} /></span>
+      </div>
+    );
+  }
+
   return (
     <div className="ch-comp" style={{ paddingBottom: 26 }}>
       <span className="round" style={{ background: dark ? 'rgba(255,255,255,.1)' : 'rgba(120,120,128,.14)', color: c.headerText }}><Icon name="plus" size={19} /></span>
       <div className="inp" style={{ color: c.headerText, opacity: 1, borderColor: c.border }}>
-        <span style={{ flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} placeholder="Message…" /></span>
+        <span style={{ flex: 1 }}><InlineText value={c.s.composerText ?? ''} onChange={(v) => onUpdateC((d) => { d.composerText = v; })} onEnter={send} placeholder="Message…" /></span>
         <Icon name="image" size={17} />
       </div>
-      <span className="round" style={{ background: c.accent, color: '#fff' }}><Icon name="send" size={16} /></span>
+      <span onClick={send} className="round" style={{ background: c.accent, color: '#fff', cursor: 'pointer' }}><Icon name="send" size={16} /></span>
     </div>
   );
 }
@@ -333,13 +454,22 @@ function TikTokChat({ s, selectedMsg, onSelectMsg }: { s: Scene; selectedMsg?: s
   const bg = c.chatBg;
   const fg = c.headerText;
   const hh = handle.replace(/^@/, '');
+  const goTT = useGo();
+  const sendTT = () => {
+    const text = (s.composerText ?? '').trim();
+    if (!text) return;
+    onUpdate((d) => {
+      d.messages.push({ id: uid(), side: 'out', kind: 'text', text, time: d.status.clock, status: 'sent' });
+      d.composerText = '';
+    });
+  };
   return (
     <div className="screen" style={{ background: bg, color: fg, display: 'flex', flexDirection: 'column' }}>
       <PhoneStatusBar c={c} iconColor={fg} />
       {/* header: back, avatar, nama, telepon, titik tiga (persis DM TikTok) */}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 9, padding: '4px 14px 8px' }}>
-        <Icon name="back" size={24} strokeWidth={2} style={{ color: fg, marginLeft: -4 }} />
-        <Avatar src={s.contact.avatar} name={s.contact.name} size={32} bg={t.brand} />
+        <Icon name="back" size={24} strokeWidth={2} onClick={() => goTT?.('inbox')} style={{ color: fg, marginLeft: -4, cursor: goTT ? 'pointer' : undefined }} />
+        <Avatar src={s.contact.avatar} name={s.contact.name} size={32} bg={t.brand} pick={(v) => onUpdate((d) => { d.contact.avatar = v; })} />
         <InlineText value={s.contact.name} onChange={(v) => onUpdate((d) => { d.contact.name = v; })}
           style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} />
         {s.contact.verified && <Verified color="#00aed0" size={14} />}
@@ -351,7 +481,7 @@ function TikTokChat({ s, selectedMsg, onSelectMsg }: { s: Scene; selectedMsg?: s
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', padding: '4px 12px 0', display: 'flex', flexDirection: 'column' }}>
         {/* profil besar + tanggal (TikTok menampilkan ini di awal percakapan) */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '22px 0 16px' }}>
-          <Avatar src={s.contact.avatar} name={s.contact.name} size={82} bg={t.brand} />
+          <Avatar src={s.contact.avatar} name={s.contact.name} size={82} bg={t.brand} pick={(v) => onUpdate((d) => { d.contact.avatar = v; })} />
           <InlineText value={s.contact.name} onChange={(v) => onUpdate((d) => { d.contact.name = v; })}
             style={{ fontSize: 18, fontWeight: 700, marginTop: 4, textAlign: 'center' }} />
           <InlineText value={handle} onChange={(v) => onUpdate((d) => { d.contact.handle = v.startsWith('@') || !v ? v : `@${v}`; })}
@@ -389,29 +519,25 @@ function TikTokChat({ s, selectedMsg, onSelectMsg }: { s: Scene; selectedMsg?: s
           <div style={{ textAlign: 'right', fontSize: 11, color: '#757479', paddingRight: 2 }}>Seen</div>
         </div>
       </div>
-      {/* composer: kamera di kiri, panel pesan (voice, galeri, stiker), lalu tombol + */}
-      <div style={{ flex: 'none', background: bg, padding: '6px 12px 20px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', gap: 7 }}>
-          {['❤️', '😂', '👍', '👏'].map((e) => (
-            <span key={e} style={{ height: 26, padding: '0 9px', borderRadius: 99, background: c.dark ? 'rgba(255,255,255,.1)' : '#eceaed', display: 'grid', placeItems: 'center', fontSize: 14 }}>{e}</span>
-          ))}
-          <span style={{ height: 26, padding: '0 10px', borderRadius: 99, background: c.dark ? 'rgba(255,255,255,.1)' : '#eceaed', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12.5, fontWeight: 600 }}><Icon name="sticker" size={14} /> Stickers</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <span style={{ width: 38, height: 38, borderRadius: '50%', background: '#00aed0', display: 'grid', placeItems: 'center', color: '#fff', flex: 'none' }}>
-            <Icon name="camera" size={20} />
+      {/* composer TikTok iPhone: kamera biru bulat di kiri, pill abu "Send message..." dengan mic/galeri/stiker, tombol + yang jadi kirim saat ada teks */}
+      <div style={{ flex: 'none', background: bg, padding: '8px 12px 22px', display: 'flex', alignItems: 'center', gap: 9 }}>
+        <span style={{ width: 40, height: 40, borderRadius: '50%', background: '#00aed0', display: 'grid', placeItems: 'center', color: '#fff', flex: 'none' }}>
+          <Icon name="camera" size={21} />
+        </span>
+        <div style={{ flex: 1, height: 40, borderRadius: 20, background: c.dark ? '#2a2a2d' : '#f1f1f2', display: 'flex', alignItems: 'center', padding: '0 4px 0 14px' }}>
+          <span style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
+            <InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} onEnter={sendTT}
+              placeholder="Send message..." style={{ flex: 1, fontSize: 15, color: c.dark ? '#8e8e93' : '#8a8a8e' }} />
           </span>
-          <div style={{ flex: 1, height: 38, borderRadius: 19, background: c.dark ? '#2a2a2d' : '#ffffff', display: 'flex', alignItems: 'center', padding: '0 13px', gap: 11, boxShadow: c.dark ? 'none' : '0 1px 2px rgba(22,24,35,.06)' }}>
-            <InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })}
-              placeholder="Send message…" style={{ flex: 1, fontSize: 15, color: '#757479' }} />
-            <Icon name="micThin" size={19} style={{ color: fg }} />
-            <Icon name="gallery" size={20} style={{ color: fg }} />
-            <Icon name="sticker" size={20} style={{ color: fg }} />
-          </div>
-          <span style={{ width: 38, height: 38, borderRadius: '50%', background: c.dark ? 'rgba(255,255,255,.1)' : '#eceaed', display: 'grid', placeItems: 'center', color: fg, flex: 'none' }}>
-            <Icon name="plus" size={20} strokeWidth={2.2} />
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: fg, paddingRight: 8 }}>
+            <Icon name="micThin" size={19} />
+            <Icon name="gallery" size={20} />
+            <Icon name="sticker" size={20} />
           </span>
         </div>
+        <span onClick={sendTT} style={{ width: 40, height: 40, borderRadius: '50%', background: (s.composerText ?? '').trim() ? '#00aed0' : (c.dark ? 'rgba(255,255,255,.1)' : '#f1f1f2'), display: 'grid', placeItems: 'center', color: (s.composerText ?? '').trim() ? '#fff' : fg, flex: 'none', cursor: 'pointer' }}>
+          <Icon name={(s.composerText ?? '').trim() ? 'send' : 'plus'} size={21} strokeWidth={2.2} />
+        </span>
       </div>
     </div>
   );
@@ -425,13 +551,15 @@ function TikTokChat({ s, selectedMsg, onSelectMsg }: { s: Scene; selectedMsg?: s
 function TikTokLive({ s }: { s: Scene }) {
   const l = s.live;
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  const imgPick = useImagePicker((url) => onUpdate((d) => { d.live.photo = url; }));
   const [liked, setLiked] = useState(false);
   const totalLikes = l.likes + (liked ? 1 : 0);
   const fmt = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(n);
   const host = l.hostName || s.contact.name;
   return (
     <div className="screen" style={{ background: '#000', color: '#fff' }}>
-      <div style={{ position: 'absolute', inset: 0, background: l.photo ? `url("${l.photo}") center / cover no-repeat` : 'linear-gradient(160deg,#2b1b2f 0%,#5a2f4d 45%,#a4485f 100%)' }} />
+      {imgPick.el}
+      <div onClick={() => imgPick.editable && imgPick.open()} style={{ position: 'absolute', inset: 0, cursor: imgPick.editable ? 'copy' : undefined, background: l.photo ? `url("${l.photo}") center / cover no-repeat` : 'linear-gradient(160deg,#2b1b2f 0%,#5a2f4d 45%,#a4485f 100%)' }} />
       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(0,0,0,.42) 0%,transparent 22%,transparent 55%,rgba(0,0,0,.72) 100%)' }} />
       <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
         <PhoneStatusBar c={{ ...ctxOf(s), dark: true }} iconColor="#fff" />
@@ -519,6 +647,8 @@ function TikTokLive({ s }: { s: Scene }) {
 /** Live Instagram: tampilan penonton (viewer) seperti app asli — badge LIVE gradasi di bawah avatar host, penonton pill, komentar bertumpuk, rail kanan heart+share, composer "Add a comment…" dengan tombol heart. */
 function InstagramLive({ s }: { s: Scene }) {
   const l = s.live;
+  const onUpdateLive = useContext(EditCtx) ?? (() => {});
+  const imgPickLive = useImagePicker((url) => onUpdateLive((d) => { d.live.photo = url; }));
   const onUpdate = useContext(EditCtx) ?? (() => {});
   const [liked, setLiked] = useState(false);
   const totalLikes = l.likes + (liked ? 1 : 0);
@@ -528,7 +658,8 @@ function InstagramLive({ s }: { s: Scene }) {
   const igGrad = 'linear-gradient(45deg,#f58529 0%,#dd2a7b 45%,#8134af 75%,#515bd4 100%)';
   return (
     <div className="screen" style={{ background: '#000', color: '#fff' }}>
-      <div style={{ position: 'absolute', inset: 0, background: l.photo ? `url("${l.photo}") center / cover no-repeat` : 'linear-gradient(160deg,#1a1024 0%,#3d1d3f 45%,#7a2f52 100%)' }} />
+      {imgPickLive.el}
+      <div onClick={() => imgPickLive.editable && imgPickLive.open()} style={{ position: 'absolute', inset: 0, cursor: imgPickLive.editable ? 'copy' : undefined, background: l.photo ? `url("${l.photo}") center / cover no-repeat` : 'linear-gradient(160deg,#1a1024 0%,#3d1d3f 45%,#7a2f52 100%)' }} />
       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(0,0,0,.45) 0%,rgba(0,0,0,.1) 18%,transparent 42%,rgba(0,0,0,.35) 72%,rgba(0,0,0,.72) 100%)' }} />
       <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
         <PhoneStatusBar c={ctxOf(s)} iconColor="#fff" />
@@ -612,6 +743,7 @@ function LiveScreen({ s }: { s: Scene }) {
 export function ChatScreen({ s, selectedMsg, onSelectMsg, group }: { s: Scene; selectedMsg?: string | null; onSelectMsg?: (id: string) => void; group?: boolean }) {
   const c = ctxOf(s);
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  const go = useGo();
   const { t } = c;
   const bgStyle: CSSProperties = { background: c.chatBg };
   const showWall = s.display.wallpaper;
@@ -634,7 +766,7 @@ export function ChatScreen({ s, selectedMsg, onSelectMsg, group }: { s: Scene; s
         <PhoneStatusBar c={c} iconColor={c.headerText} />
         {headerStyle === 'center' ? (
           <div className="ch-head center">
-            <Avatar src={s.contact.avatar} name={s.contact.name} size={52} bg={c.t.brand} />
+            <Avatar src={s.contact.avatar} name={s.contact.name} size={52} bg={c.t.brand} pick={(v) => onUpdate((d) => { d.contact.avatar = v; })} />
             <div className="nm" style={{ fontSize: 12.5 }}>
               <InlineText value={s.contact.name} onChange={(v) => onUpdate((d) => { d.contact.name = v; })} placeholder="name" />
               {s.contact.verified && <Verified color={c.accent} size={12} />}
@@ -643,8 +775,8 @@ export function ChatScreen({ s, selectedMsg, onSelectMsg, group }: { s: Scene; s
           </div>
         ) : t.id === 'instagram' ? (
           <div className="ch-head">
-            <Icon name="back" size={24} style={{ color: c.headerText, marginLeft: -4 }} />
-            <Avatar src={s.contact.avatar} name={s.contact.name} size={34} bg={c.t.brand} />
+            <Icon name="back" size={24} onClick={() => go?.('inbox')} style={{ color: c.headerText, marginLeft: -4, cursor: go ? 'pointer' : undefined }} />
+            <Avatar src={s.contact.avatar} name={s.contact.name} size={34} bg={c.t.brand} pick={(v) => onUpdate((d) => { d.contact.avatar = v; })} />
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="nm" style={{ fontSize: 14.5 }}>
                 <InlineText value={s.contact.handle || s.contact.name} onChange={(v) => onUpdate((d) => { d.contact.handle = v; })} placeholder="username" />
@@ -657,8 +789,8 @@ export function ChatScreen({ s, selectedMsg, onSelectMsg, group }: { s: Scene; s
           </div>
         ) : (
           <div className="ch-head" style={headerStyle === 'discord' ? { borderBottom: '1px solid rgba(255,255,255,.08)', paddingBottom: 11 } : undefined}>
-            <Icon name="back" size={22} style={{ color: headerStyle === 'ios' ? c.accent : c.headerText, marginLeft: -4 }} />
-            {headerStyle !== 'discord' && <Avatar src={s.contact.avatar} name={s.contact.name} size={34} bg={c.t.brand} />}
+            <Icon name="back" size={22} onClick={() => go?.('inbox')} style={{ color: t.id === 'whatsapp' ? '#25d366' : headerStyle === 'ios' ? c.accent : c.headerText, marginLeft: -4, cursor: go ? 'pointer' : undefined }} />
+            {headerStyle !== 'discord' && <Avatar src={s.contact.avatar} name={s.contact.name} size={34} bg={c.t.brand} pick={(v) => onUpdate((d) => { d.contact.avatar = v; })} />}
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="nm">
                 {headerStyle === 'discord' ? <span style={{ opacity: .5 }}>#&nbsp;</span> : null}
@@ -675,9 +807,9 @@ export function ChatScreen({ s, selectedMsg, onSelectMsg, group }: { s: Scene; s
               <><Icon name="phone" size={19} /><Icon name="more" size={20} /></>
             ) : (
               <>
-                <Icon name="video" size={22} style={{ color: t.id === 'whatsapp' ? '#007aff' : c.accent }} />
-                <Icon name="phone" size={20} style={{ color: t.id === 'whatsapp' ? '#007aff' : c.accent }} />
-                <Icon name="more" size={21} style={{ color: t.id === 'whatsapp' ? '#007aff' : c.accent }} />
+                <Icon name="video" size={22} style={{ color: t.id === 'whatsapp' ? '#25d366' : c.accent }} />
+                <Icon name="phone" size={20} style={{ color: t.id === 'whatsapp' ? '#25d366' : c.accent }} />
+                <Icon name="more" size={21} style={{ color: t.id === 'whatsapp' ? '#25d366' : c.accent }} />
               </>
             )}
           </div>
@@ -708,10 +840,12 @@ export function PostScreen({ s }: { s: Scene }) {
   const p = s.post;
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
+  const imgPick = useImagePicker((url) => onUpdate((d) => { d.post.image = url; }));
   const ratio = p.ratio === 'portrait' ? '4/5' : p.ratio === 'landscape' ? '16/9' : '1/1';
   const bg = c.chatBg;
   return (
     <div className="screen" style={{ background: bg, color: c.headerText }}>
+      {imgPick.el}
       {t.id === 'tiktok' ? (
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', background: '#000', color: '#fff' }}>
           {/* status bar di atas latar hitam solid — foto tidak tembus ke status bar */}
@@ -723,7 +857,7 @@ export function PostScreen({ s }: { s: Scene }) {
           {/* area foto: mulai DI BAWAH header, latar hitam dengan letterbox (contain) seperti post foto TikTok */}
           <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden', background: '#090909', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {/* kotak foto mengikuti rasio pilihan (1:1 / 4:5 / 16:9) */}
-            <div style={{ position: 'relative', aspectRatio: ratio, width: '100%', maxHeight: '100%', background: p.image ? `url("${p.image}") center / cover no-repeat` : 'linear-gradient(145deg,#26374b 0%,#725b73 48%,#d78369 100%)', overflow: 'hidden', borderRadius: p.ratio === 'landscape' ? 0 : 4 }}>
+            <div onClick={(e) => { if (imgPick.editable) { e.stopPropagation(); imgPick.open(); } }} title={imgPick.editable ? 'Klik untuk ganti foto' : undefined} style={{ position: 'relative', aspectRatio: ratio, width: '100%', maxHeight: '100%', background: p.image ? `url("${p.image}") center / cover no-repeat` : 'linear-gradient(145deg,#26374b 0%,#725b73 48%,#d78369 100%)', overflow: 'hidden', borderRadius: p.ratio === 'landscape' ? 0 : 4, cursor: imgPick.editable ? 'copy' : undefined }}>
               {!p.image && <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: 'rgba(255,255,255,.8)' }}><Icon name="play" size={48} /></div>}
               <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(0,0,0,.18),transparent 18%,transparent 55%,rgba(0,0,0,.5) 82%,rgba(0,0,0,.68))' }} />
             </div>
@@ -747,7 +881,7 @@ export function PostScreen({ s }: { s: Scene }) {
         <>
           <PhoneStatusBar c={c} iconColor={c.headerText} />
           <div className="po-media" style={{ aspectRatio: '16/9', background: '#000', marginTop: 0 }}>
-            {p.image ? <img src={p.image} alt="" /> : <Icon name="play" size={46} style={{ color: 'rgba(255,255,255,.85)' }} />}
+            {p.image ? <img src={p.image} alt="" onClick={() => imgPick.editable && imgPick.open()} style={{ cursor: imgPick.editable ? 'copy' : undefined }} /> : <Icon name="play" size={46} style={{ color: 'rgba(255,255,255,.85)' }} onClick={() => imgPick.editable && imgPick.open()} />}
           </div>
           <div style={{ padding: '12px 14px 0' }}>
             <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>{p.text.split('\n')[0]}</div>
@@ -765,9 +899,9 @@ export function PostScreen({ s }: { s: Scene }) {
         <>
           <PhoneStatusBar c={c} iconColor={c.headerText} />
           {/* header X: back + "Post" */}
-          <div className="ch-head" style={{ borderBottom: 'none', padding: '2px 12px 6px', gap: 18 }}>
+          <div className="ch-head" style={{ borderBottom: 'none', padding: '2px 12px 6px', gap: 18, position: 'relative' }}>
             <Icon name="back" size={22} />
-            <div className="nm" style={{ fontSize: 16.5, fontWeight: 800 }}>Post</div>
+            <div className="nm" style={{ fontSize: 16.5, fontWeight: 800, position: 'absolute', left: 0, right: 0, textAlign: 'center', pointerEvents: 'none' }}>Post</div>
             <div style={{ flex: 1 }} />
             <Icon name="search" size={19} />
           </div>
@@ -785,7 +919,7 @@ export function PostScreen({ s }: { s: Scene }) {
                   <span style={{ opacity: .55, fontWeight: 400 }}>{s.contact.handle || '@handle'}</span>
                 </div>
                 <div style={{ fontSize: 15.5, lineHeight: 1.4, marginTop: 2, whiteSpace: 'pre-wrap' }}>{p.text}</div>
-                {p.image && <img src={p.image} alt="" style={{ width: '100%', borderRadius: 16, marginTop: 10, display: 'block', border: `1px solid ${c.border}` }} />}
+                {p.image && <img src={p.image} alt="" onClick={() => imgPick.editable && imgPick.open()} style={{ width: '100%', borderRadius: 16, marginTop: 10, display: 'block', border: `1px solid ${c.border}`, cursor: imgPick.editable ? 'copy' : undefined }} />}
                 <div style={{ fontSize: 12.5, opacity: .55, marginTop: 12 }}>{p.time} · {p.views.toLocaleString()} Views</div>
                 {/* baris aksi X: reply, repost, like, views, bookmark, share */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderTop: `1px solid ${c.border}`, borderBottom: `1px solid ${c.border}`, marginTop: 8, fontSize: 12.5 }}>
@@ -849,10 +983,55 @@ export function PostScreen({ s }: { s: Scene }) {
             <span style={{ height: 30, padding: '0 14px', borderRadius: 99, background: '#1d9bf0', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, opacity: .5 }}>Reply</span>
           </div>
         </>
-      ) : t.id === 'facebook' || t.id === 'linkedin' ? (
+      ) : t.id === 'facebook' ? (
         <>
           <PhoneStatusBar c={c} iconColor={c.headerText} />
-          <div className="topbar"><div className="ttl" style={{ fontSize: 20 }}>{t.id === 'linkedin' ? 'Posts' : 'Post'}</div><Icon name="more" size={20} /></div>
+          {/* header Facebook asli: wordmark biru + ikon plus/search/messenger */}
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '2px 14px 8px' }}>
+            <span style={{ fontSize: 26, fontWeight: 800, color: '#1877f2', letterSpacing: '-.04em', fontFamily: 'var(--font)', lineHeight: 1 }}>facebook</span>
+            <div style={{ flex: 1 }} />
+            <span style={{ width: 30, height: 30, borderRadius: '50%', background: c.dark ? '#3a3b3c' : '#e4e6eb', display: 'grid', placeItems: 'center', color: c.headerText }}><Icon name="plus" size={17} /></span>
+            <span style={{ width: 30, height: 30, borderRadius: '50%', background: c.dark ? '#3a3b3c' : '#e4e6eb', display: 'grid', placeItems: 'center', color: c.headerText }}><Icon name="search" size={17} /></span>
+            <span style={{ width: 30, height: 30, borderRadius: '50%', background: c.dark ? '#3a3b3c' : '#e4e6eb', display: 'grid', placeItems: 'center', color: c.headerText }}><Icon name="send" size={16} /></span>
+          </div>
+          <div className="scroll" style={{ background: c.dark ? '#18191a' : '#f0f2f5' }}>
+            <div style={{ background: c.dark ? '#242526' : '#fff', borderTop: '1px solid ' + c.border, borderBottom: '1px solid ' + c.border, paddingBottom: 2 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '10px 14px 6px' }}>
+                <Avatar src={s.contact.avatar} name={s.contact.name} size={40} bg={c.t.brand} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}>{s.contact.name} {s.contact.verified && <Verified size={13} color="#1877f2" />}</div>
+                  <div style={{ fontSize: 11.5, opacity: .62, display: 'flex', alignItems: 'center', gap: 4 }}>{p.time} · <Icon name="user" size={11} /></div>
+                </div>
+                <Icon name="more" size={20} style={{ opacity: .7 }} />
+              </div>
+              <div style={{ padding: '2px 14px 10px', fontSize: 14.5, lineHeight: 1.44, whiteSpace: 'pre-wrap' }}>{p.text}</div>
+              <div className="po-media" style={{ aspectRatio: ratio }} onClick={() => imgPick.editable && imgPick.open()}>
+                {p.image ? <img src={p.image} alt="" style={{ cursor: imgPick.editable ? 'copy' : undefined }} /> : (
+                  <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(140deg,#e9ecf3,#d6dbe7)', display: 'grid', placeItems: 'center', color: '#8b93a3', cursor: imgPick.editable ? 'copy' : undefined }}><Icon name="image" size={40} /></div>
+                )}
+              </div>
+              {/* baris jumlah reaksi ala Facebook */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px 6px', fontSize: 12.5, opacity: .68 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                  <span style={{ width: 16, height: 16, borderRadius: '50%', background: '#1877f2', display: 'grid', placeItems: 'center', color: '#fff' }}><Icon name="heart" size={9} style={{ fill: '#fff' }} strokeWidth={0} /></span>
+                  {p.likes.toLocaleString()}
+                </span>
+                <span style={{ marginLeft: 'auto' }}>{p.comments} comments · {p.shares} shares</span>
+              </div>
+              <div style={{ height: 1, background: c.border, margin: '2px 12px' }} />
+              {/* 3 tombol aksi Facebook: Like · Comment · Share */}
+              <div style={{ display: 'flex', padding: '4px 8px 8px', fontSize: 13, fontWeight: 600, opacity: .78 }}>
+                <span style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}><Icon name="heart" size={18} /> Like</span>
+                <span style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}><Icon name="comment" size={18} /> Comment</span>
+                <span style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}><Icon name="share" size={18} /> Share</span>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : t.id === 'linkedin' ? (
+        <>
+          <PhoneStatusBar c={c} iconColor={c.headerText} />
+          <div className="topbar"><div className="ttl" style={{ fontSize: 20 }}>Posts</div><Icon name="more" size={20} /></div>
           <div className="po-head">
             <Avatar src={s.contact.avatar} name={s.contact.name} size={40} bg={c.t.brand} />
             <div style={{ flex: 1 }}>
@@ -862,11 +1041,13 @@ export function PostScreen({ s }: { s: Scene }) {
             <Icon name="more" size={19} />
           </div>
           <div style={{ padding: '0 16px 12px', fontSize: 14, lineHeight: 1.48, whiteSpace: 'pre-wrap' }}>{p.text}</div>
+          <div onClick={() => imgPick.editable && imgPick.open()} style={{ cursor: imgPick.editable ? 'copy' : undefined }}>
           {p.image ? (
             <div className="po-media" style={{ aspectRatio: ratio }}><img src={p.image} alt="" /></div>
           ) : (
             <div className="po-media" style={{ aspectRatio: ratio, background: 'linear-gradient(140deg,#e9ecf3,#d6dbe7)', color: '#8b93a3' }}><Icon name="image" size={40} /></div>
           )}
+          </div>
           <div className="po-actions" style={{ padding: '10px 16px 4px', justifyContent: 'space-between', fontSize: 12.5 }}>
             <span className="fk-row" style={{ gap: 6 }}><Icon name="heart" size={18} /> {p.likes.toLocaleString()}</span>
             <span className="fk-row" style={{ gap: 6 }}><Icon name="comment" size={18} /> {p.comments}</span>
@@ -888,7 +1069,7 @@ export function PostScreen({ s }: { s: Scene }) {
             </div>
             <Icon name="more" size={20} />
           </div>
-          <div className="po-media" style={{ aspectRatio: ratio }}>
+          <div className="po-media" style={{ aspectRatio: ratio, cursor: imgPick.editable ? 'copy' : undefined }} onClick={() => imgPick.editable && imgPick.open()}>
             {p.image ? <img src={p.image} alt="" /> : (
               <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(150deg,#2a3145 0%,#5b4a63 55%,#c98b6b 100%)', display: 'grid', placeItems: 'center', color: 'rgba(255,255,255,.6)' }}>
                 <Icon name="image" size={40} />
@@ -933,7 +1114,7 @@ export function PostScreen({ s }: { s: Scene }) {
           )}
         </>
       )}
-      {t.id !== 'youtube' && t.id !== 'x' && t.id !== 'tiktok' && (
+      {t.id !== 'youtube' && t.id !== 'x' && t.id !== 'tiktok' && t.id !== 'instagram' && (
         <div className="tabbar" style={{ color: c.headerText, borderColor: c.border, marginTop: 'auto' }}>
           {['home', 'search', 'plus', 'heart', 'user'].map((n, i) => (
             <span key={n} className={`tab ${i === 0 ? 'on' : ''}`}><Icon name={n} size={21} /></span>
@@ -951,20 +1132,305 @@ export function PostScreen({ s }: { s: Scene }) {
 export function CommentsScreen({ s }: { s: Scene }) {
   const onUpdate = useContext(EditCtx) ?? (() => {});
   const c = ctxOf(s);
+  const pid = c.t.id;
   const [likes, setLikes] = useState<Record<string, boolean>>({});
+  const findCmt = (d: Scene, id: string): Cmt | undefined => d.comments.find((x) => x.id === id) || d.comments.flatMap((x) => x.replies || []).find((x) => x.id === id);
+  const edit = (id: string, fn: (k: Cmt) => void) => onUpdate((d) => { const k = findCmt(d, id); if (k) fn(k); });
+  const total = c.s.commentsCount ?? c.s.comments.length * 47 + 128;
+  const Txt = ({ id, v, ph, multi }: { id: string; v: string; ph: string; multi?: boolean }) => (
+    <InlineText value={v} onChange={(nv) => edit(id, (k) => { k.text = nv; })} multiline={multi} placeholder={ph} />
+  );
+  const Nm = ({ id, v }: { id: string; v: string }) => (
+    <InlineText value={v} onChange={(nv) => edit(id, (k) => { k.name = nv; })} placeholder="user" />
+  );
+  const Tm = ({ id, v }: { id: string; v: string }) => (
+    <InlineText value={v} onChange={(nv) => edit(id, (k) => { k.time = nv; })} placeholder="now" />
+  );
+
+  /* ---------------- Instagram ---------------- */
+  if (pid === 'instagram') {
+    return (
+      <div className="screen" style={{ background: c.chatBg, color: c.headerText }}>
+        <PhoneStatusBar c={c} iconColor={c.headerText} />
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', padding: '4px 14px 10px' }}>
+          <Icon name="back" size={24} />
+          <div style={{ flex: 1, textAlign: 'center', fontSize: 15.5, fontWeight: 700 }}>Comments</div>
+          <Icon name="share" size={21} />
+        </div>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', padding: '4px 16px 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {s.comments.map((cm) => (
+            <div key={cm.id} style={{ display: 'flex', gap: 11 }}>
+              <Avatar src={cm.avatar} name={cm.name} size={36} bg={c.t.brand} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <Nm id={cm.id} v={cm.name} />{cm.verified && <Verified size={12} />}
+                  <span style={{ fontWeight: 400, opacity: .5 }}>· {cm.likes} likes</span>
+                </div>
+                <div style={{ fontSize: 13.5, lineHeight: 1.4, marginTop: 2 }}><Txt id={cm.id} v={cm.text} ph="comment" multi /></div>
+                <div style={{ fontSize: 11.5, fontWeight: 600, opacity: .5, marginTop: 4, display: 'flex', gap: 14 }}>
+                  <span><Tm id={cm.id} v={cm.time} /></span><span>Reply</span>
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, width: 26, paddingTop: 12 }}>
+                <span onClick={() => setLikes((l) => ({ ...l, [cm.id]: !l[cm.id] }))} style={{ color: likes[cm.id] ? '#ff3040' : undefined }}>
+                  <Icon name="heart" size={17} strokeWidth={likes[cm.id] ? 0 : 1.6} style={likes[cm.id] ? { fill: '#ff3040' } : undefined} />
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px 24px', borderTop: `1px solid ${c.border}` }}>
+          <Avatar src={s.me.avatar} name={s.me.name} size={32} bg="#7c8cf8" />
+          <div style={{ flex: 1, height: 38, borderRadius: 19, border: `1px solid ${c.border}`, display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', fontSize: 13.5, opacity: .9 }}>
+            <span style={{ flex: 1 }}><InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} placeholder="Add a comment…" /></span>
+            <Icon name="smile" size={18} />
+          </div>
+          <span style={{ fontSize: 13.5, fontWeight: 700, color: '#0095f6' }}>Post</span>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- TikTok ---------------- */
+  if (pid === 'tiktok') {
+    return (
+      <div className="screen" style={{ background: '#000000', color: '#f1f1f2' }}>
+        <PhoneStatusBar c={c} iconColor="#fff" />
+        <div style={{ flex: 'none', textAlign: 'center', padding: '2px 14px 10px', position: 'relative' }}>
+          <span style={{ fontSize: 14.5, fontWeight: 700 }}>{total} comments</span>
+          <span style={{ position: 'absolute', right: 14, top: 0 }}><Icon name="xmark" size={21} /></span>
+        </div>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', padding: '4px 14px 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {s.comments.map((cm) => (
+            <div key={cm.id} style={{ display: 'flex', gap: 10 }}>
+              <Avatar src={cm.avatar} name={cm.name} size={34} bg="#2a2a2e" />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: '#c9c9ce', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <Nm id={cm.id} v={cm.name} />
+                  {cm.creator && <span style={{ fontSize: 10, fontWeight: 700, background: '#fe2c55', color: '#fff', borderRadius: 4, padding: '1px 5px' }}>Creator</span>}
+                  {cm.verified && <Verified size={11} />}
+                </div>
+                <div style={{ fontSize: 14, lineHeight: 1.38, marginTop: 2, color: '#f1f1f2' }}><Txt id={cm.id} v={cm.text} ph="comment" multi /></div>
+                <div style={{ fontSize: 11.5, opacity: .5, marginTop: 4, display: 'flex', gap: 14 }}>
+                  <span><Tm id={cm.id} v={cm.time} /></span><span>Reply</span>
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, width: 28, paddingTop: 6, fontSize: 11, opacity: .85 }}>
+                <span onClick={() => setLikes((l) => ({ ...l, [cm.id]: !l[cm.id] }))} style={{ color: likes[cm.id] ? '#fe2c55' : undefined }}>
+                  <Icon name="heart" size={18} strokeWidth={likes[cm.id] ? 0 : 1.6} style={likes[cm.id] ? { fill: '#fe2c55' } : undefined} />
+                </span>
+                {cm.likes}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px 24px' }}>
+          <Avatar src={s.me.avatar} name={s.me.name} size={32} bg="#2a2a2e" />
+          <div style={{ flex: 1, height: 38, borderRadius: 19, background: '#1f1f22', display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', fontSize: 13.5, color: '#c9c9ce' }}>
+            <span style={{ flex: 1 }}><InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} placeholder="Add comment..." /></span>
+            <span style={{ fontWeight: 700 }}>@</span>
+            <Icon name="smile" size={18} />
+          </div>
+          <Icon name="send" size={21} style={{ opacity: .85 }} />
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- YouTube ---------------- */
+  if (pid === 'youtube') {
+    const dark = c.dark;
+    const ytBg = dark ? '#0f0f0f' : '#ffffff';
+    const ytFg = dark ? '#f1f1f1' : '#0f0f0f';
+    return (
+      <div className="screen" style={{ background: ytBg, color: ytFg }}>
+        <PhoneStatusBar c={c} iconColor={ytFg} />
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '4px 14px 10px' }}>
+          <Icon name="back" size={22} />
+          <span style={{ fontSize: 16, fontWeight: 700, flex: 1 }}>Comments</span>
+          <span style={{ fontSize: 11.5, opacity: .7, display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="down" size={13} /> Top</span>
+        </div>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {s.comments.map((cm) => (
+            <div key={cm.id} style={{ display: 'flex', gap: 10 }}>
+              <Avatar src={cm.avatar} name={cm.name} size={32} bg={c.t.brand} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 11.5, opacity: .72, display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <Nm id={cm.id} v={cm.name} />{cm.verified && <Verified size={10} />}
+                  <span>· <Tm id={cm.id} v={cm.time} /></span>
+                </div>
+                <div style={{ fontSize: 13.5, lineHeight: 1.4, marginTop: 2 }}><Txt id={cm.id} v={cm.text} ph="comment" multi /></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 6, fontSize: 11.5, opacity: .75 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }} onClick={() => setLikes((l) => ({ ...l, [cm.id]: !l[cm.id] }))}>
+                    <Icon name="heart" size={15} strokeWidth={likes[cm.id] ? 0 : 1.6} style={likes[cm.id] ? { fill: '#ff0000' } : undefined} /> {cm.likes + (likes[cm.id] ? 1 : 0)}
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="comment" size={14} /> Reply</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px 24px', borderTop: `1px solid ${c.border}` }}>
+          <Avatar src={s.me.avatar} name={s.me.name} size={30} bg="#7c8cf8" />
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 13, opacity: .6, borderBottom: `1px solid ${c.border}`, paddingBottom: 5 }}><InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} placeholder="Add a comment…" /></div>
+          </div>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: '#3ea6ff' }}>Comment</span>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- Facebook ---------------- */
+  if (pid === 'facebook') {
+    const dark = c.dark;
+    const fbBg = dark ? '#18191a' : '#ffffff';
+    const fg = dark ? '#e4e6eb' : '#050505';
+    const bubble = dark ? '#3a3b3c' : '#f0f2f5';
+    const sub = dark ? '#b0b3b8' : '#65676b';
+    return (
+      <div className="screen" style={{ background: fbBg, color: fg }}>
+        <PhoneStatusBar c={c} iconColor={fg} />
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', padding: '4px 14px 10px', borderBottom: `1px solid ${c.border}` }}>
+          <Icon name="back" size={22} />
+          <span style={{ fontSize: 17, fontWeight: 700, flex: 1, textAlign: 'center' }}>Comments</span>
+          <Icon name="more" size={20} />
+        </div>
+        <div style={{ flex: 'none', fontSize: 12, fontWeight: 600, color: sub, padding: '8px 14px 2px' }}>Most relevant <Icon name="down" size={11} /></div>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', padding: '4px 14px 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {s.comments.map((cm) => (
+            <div key={cm.id} style={{ display: 'flex', gap: 8 }}>
+              <Avatar src={cm.avatar} name={cm.name} size={32} bg={c.t.brand} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ background: bubble, borderRadius: 16, padding: '8px 11px 9px', display: 'inline-block', maxWidth: '100%' }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4, color: fg }}><Nm id={cm.id} v={cm.name} />{cm.verified && <Verified size={11} />}</div>
+                  <div style={{ fontSize: 13.5, lineHeight: 1.36, marginTop: 1, color: fg }}><Txt id={cm.id} v={cm.text} ph="comment" multi /></div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11.5, fontWeight: 600, color: sub, padding: '3px 10px 0' }}>
+                  <span><Tm id={cm.id} v={cm.time} /></span><span>Like</span><span>Reply</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, marginLeft: 'auto' }}>
+                    <span onClick={() => setLikes((l) => ({ ...l, [cm.id]: !l[cm.id] }))} style={{ width: 18, height: 18, borderRadius: '50%', background: '#1877f2', display: 'grid', placeItems: 'center', color: '#fff' }}>
+                      <Icon name="heart" size={10} strokeWidth={0} style={{ fill: '#fff' }} />
+                    </span>
+                    {cm.likes + (likes[cm.id] ? 1 : 0)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px 24px', borderTop: `1px solid ${c.border}` }}>
+          <Avatar src={s.me.avatar} name={s.me.name} size={32} bg="#7c8cf8" />
+          <div style={{ flex: 1, height: 36, borderRadius: 18, background: bubble, display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px', fontSize: 13, color: sub }}>
+            <span style={{ flex: 1 }}><InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} placeholder="Write a comment…" /></span>
+            <Icon name="smile" size={17} /><Icon name="camera" size={17} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- LinkedIn ---------------- */
+  if (pid === 'linkedin') {
+    const dark = c.dark;
+    const liBg = dark ? '#1b1f23' : '#ffffff';
+    const fg = dark ? '#e9e5df' : '#191919';
+    const sub = dark ? '#a3adb8' : '#666666';
+    return (
+      <div className="screen" style={{ background: dark ? '#000000' : '#f4f2ee', color: fg }}>
+        <PhoneStatusBar c={c} iconColor={fg} />
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', padding: '4px 14px 10px' }}>
+          <Icon name="back" size={22} />
+          <span style={{ fontSize: 16, fontWeight: 700, flex: 1, marginLeft: 10 }}>Comments</span>
+          <Icon name="more" size={20} />
+        </div>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', padding: '0 0 0', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>
+          <div style={{ background: liBg, margin: '0 0', padding: '0 0 6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '6px 14px', fontSize: 11.5, color: sub }}>
+              <span style={{ width: 16, height: 16, borderRadius: '50%', background: '#1877f2', display: 'grid', placeItems: 'center', color: '#fff' }}><Icon name="heart" size={9} strokeWidth={0} style={{ fill: '#fff' }} /></span>
+              {total} · {s.comments[0]?.likes ?? 0} comments
+            </div>
+          </div>
+          <div style={{ background: liBg, flex: 1, minHeight: 0, overflow: 'hidden', padding: '10px 14px 0', display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {s.comments.map((cm) => (
+              <div key={cm.id} style={{ display: 'flex', gap: 9 }}>
+                <Avatar src={cm.avatar} name={cm.name} size={38} bg={c.t.brand} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ background: dark ? '#2d3136' : '#f2f2f2', borderRadius: 8, padding: '8px 11px' }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}><Nm id={cm.id} v={cm.name} />{cm.verified && <Verified size={11} />}</div>
+                    <div style={{ fontSize: 11, color: sub, marginTop: 1 }}>Anggota · 2nd</div>
+                    <div style={{ fontSize: 13.5, lineHeight: 1.4, marginTop: 4 }}><Txt id={cm.id} v={cm.text} ph="comment" multi /></div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 14, fontSize: 11.5, fontWeight: 600, color: sub, padding: '5px 4px 0' }}>
+                    <span>Like</span><span>Reply</span><span><Tm id={cm.id} v={cm.time} /></span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px 24px', background: liBg, borderTop: `1px solid ${c.border}` }}>
+          <Avatar src={s.me.avatar} name={s.me.name} size={32} bg="#7c8cf8" />
+          <div style={{ flex: 1, height: 36, borderRadius: 18, border: `1px solid ${c.border}`, display: 'flex', alignItems: 'center', padding: '0 12px', fontSize: 13, color: sub }}>
+            <InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} placeholder="Add a comment…" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- Pinterest ---------------- */
+  if (pid === 'pinterest') {
+    const dark = c.dark;
+    const pBg = dark ? '#111111' : '#ffffff';
+    const fg = dark ? '#f0f0f0' : '#111111';
+    return (
+      <div className="screen" style={{ background: pBg, color: fg }}>
+        <PhoneStatusBar c={c} iconColor={fg} />
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', padding: '4px 16px 10px' }}>
+          <span style={{ fontSize: 18, fontWeight: 800, flex: 1 }}>Comments</span>
+          <Icon name="xmark" size={21} />
+        </div>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', padding: '4px 16px 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {s.comments.map((cm) => (
+            <div key={cm.id} style={{ display: 'flex', gap: 10 }}>
+              <Avatar src={cm.avatar} name={cm.name} size={32} bg={c.t.brand} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 12, fontWeight: 700 }}><Nm id={cm.id} v={cm.name} /></div>
+                <div style={{ fontSize: 13, lineHeight: 1.4, marginTop: 1 }}><Txt id={cm.id} v={cm.text} ph="comment" multi /></div>
+                <div style={{ fontSize: 11, opacity: .55, marginTop: 3 }}><Tm id={cm.id} v={cm.time} /> · Reply</div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, fontSize: 10.5, opacity: .7, width: 24, paddingTop: 4 }}>
+                <span onClick={() => setLikes((l) => ({ ...l, [cm.id]: !l[cm.id] }))} style={{ color: likes[cm.id] ? '#e60023' : undefined }}>
+                  <Icon name="heart" size={16} strokeWidth={likes[cm.id] ? 0 : 1.6} style={likes[cm.id] ? { fill: '#e60023' } : undefined} />
+                </span>
+                {cm.likes}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px 24px' }}>
+          <Avatar src={s.me.avatar} name={s.me.name} size={30} bg="#7c8cf8" />
+          <div style={{ flex: 1, height: 38, borderRadius: 19, background: dark ? '#2a2a2a' : '#f1f1f1', display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', fontSize: 13 }}>
+            <span style={{ flex: 1 }}><InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} placeholder="Add a comment…" /></span>
+            <Icon name="send" size={17} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- Generic fallback ---------------- */
   const renderCmt = (cm: Cmt, reply = false) => (
     <div key={cm.id} className={reply ? 'cm-reply' : 'cm-item'}>
       <Avatar src={cm.avatar} name={cm.name} size={reply ? 28 : 34} bg={c.t.brand} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="nm">
-          {cm.creator && (
-            <span style={{ fontSize: 10, fontWeight: 700, color: c.accent, border: `1px solid ${c.accent}`, borderRadius: 4, padding: '0 4px', lineHeight: '15px' }}>Creator</span>
-          )}
-          <InlineText value={cm.name} onChange={(v) => onUpdate((d) => { const k = d.comments.find((x) => x.id === cm.id) || d.comments.flatMap((x) => x.replies || []).find((x) => x.id === cm.id); if (k) k.name = v; })} placeholder="user" />
+          <Nm id={cm.id} v={cm.name} />
           {cm.verified && <Verified size={12} />}
-          <span style={{ opacity: .7 }}>· <InlineText value={cm.time} onChange={(v) => onUpdate((d) => { const k = d.comments.find((x) => x.id === cm.id) || d.comments.flatMap((x) => x.replies || []).find((x) => x.id === cm.id); if (k) k.time = v; })} /></span>
+          <span style={{ opacity: .7 }}>· <Tm id={cm.id} v={cm.time} /></span>
         </div>
-        <div className="tx"><InlineText value={cm.text} onChange={(v) => onUpdate((d) => { const k = d.comments.find((x) => x.id === cm.id) || d.comments.flatMap((x) => x.replies || []).find((x) => x.id === cm.id); if (k) k.text = v; })} multiline placeholder="comment" /></div>
+        <div className="tx"><Txt id={cm.id} v={cm.text} ph="comment" multi /></div>
         <div className="meta"><span>Reply</span><span style={{ opacity: .8 }}>View replies</span></div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, fontSize: 11, opacity: .65, width: 26 }}>
@@ -980,7 +1446,7 @@ export function CommentsScreen({ s }: { s: Scene }) {
       <PhoneStatusBar c={c} iconColor={c.headerText} />
       <div className="cm-head" style={{ borderColor: c.border }}>
         <Icon name="back" size={22} />
-        <div className="t"><InlineText value={`${c.s.commentsCount ?? c.s.comments.length * 47 + 128} comments`} onChange={(v) => { const n = parseInt(v.replace(/[^0-9]/g, ''), 10); onUpdate((d) => { if (Number.isFinite(n)) d.commentsCount = n; }); }} /></div>
+        <div className="t"><InlineText value={`${total} comments`} onChange={(v) => { const n = parseInt(v.replace(/[^0-9]/g, ''), 10); onUpdate((d) => { if (Number.isFinite(n)) d.commentsCount = n; }); }} /></div>
         <Icon name="close" size={20} />
       </div>
       <div className="cm-body">
@@ -1003,57 +1469,113 @@ export function CommentsScreen({ s }: { s: Scene }) {
 /* Story                                                               */
 /* ------------------------------------------------------------------ */
 
+/** Navigasi story: swipe kiri/kanan atau tap sisi kanan = next, sisi kiri = prev. */
+function useStorySwipe(prev: () => void, next: () => void) {
+  const sx = useRef<number | null>(null);
+  const moved = useRef(false);
+  return {
+    onPointerDown: (e: { clientX: number }) => { sx.current = e.clientX; moved.current = false; },
+    onPointerUp: (e: { clientX: number; currentTarget: EventTarget & HTMLElement }) => {
+      const start = sx.current; sx.current = null;
+      if (start === null) return;
+      const dx = e.clientX - start;
+      if (Math.abs(dx) > 24) { moved.current = true; dx < 0 ? next() : prev(); return; }
+      const r = e.currentTarget.getBoundingClientRect();
+      if (e.clientX - r.left < r.width * 0.35) prev(); else next();
+    },
+  };
+}
+
 function WhatsAppStatus({ s }: { s: Scene }) {
   const c = ctxOf(s);
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  const editable = useEditable();
   const st = s.story;
   const owner = s.contact;
+  const deck = useStoryDeck(s);
+  const swipe = useStorySwipe(deck.prev, deck.next);
+  const cur = deck.cur;
+  const photo = cur.photo ?? (deck.multi ? undefined : st.photo);
+  const caption = deck.multi ? (cur.caption ?? '') : st.caption;
+  const time = deck.multi ? (cur.time ?? st.time) : st.time;
+  const music = deck.multi ? (cur.music ?? '') : st.music;
+  const setCurPhoto = (url: string) => onUpdate((d) => {
+    if (d.story.stories?.length) { const it = d.story.stories[deck.idx]; if (it) { it.photo = url; return; } }
+    d.story.photo = url;
+  });
+  const setCurCaption = (v: string) => onUpdate((d) => {
+    if (d.story.stories?.length) { const it = d.story.stories[deck.idx]; if (it) { it.caption = v; return; } }
+    d.story.caption = v;
+  });
+  const setCurTime = (v: string) => onUpdate((d) => {
+    if (d.story.stories?.length) { const it = d.story.stories[deck.idx]; if (it) { it.time = v; return; } }
+    d.story.time = v;
+  });
+  const setCurMusic = (v: string) => onUpdate((d) => {
+    if (d.story.stories?.length) { const it = d.story.stories[deck.idx]; if (it) { it.music = v; return; } }
+    d.story.music = v;
+  });
+  const imgPick = useImagePicker(setCurPhoto);
   return (
-    <div className="screen" style={{ color: '#fff', background: '#0b141a' }}>
-      <div style={{ position: 'absolute', inset: 0 }}>
-        {st.photo ? <img src={st.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (
-          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(160deg,#0f1c24 0%,#31404a 55%,#5d6a5f 100%)', display: 'grid', placeItems: 'center', color: 'rgba(255,255,255,.18)' }}>
+    <div
+      className="screen"
+      style={{ color: '#fff', background: '#0b141a', touchAction: 'pan-y' }}
+      {...swipe}
+    >
+      {imgPick.el}
+      <div style={{ position: 'absolute', inset: 0 }} onClick={() => imgPick.editable && imgPick.open()}>
+        {photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: imgPick.editable ? 'copy' : undefined }} /> : (
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(160deg,#0f1c24 0%,#31404a 55%,#5d6a5f 100%)', display: 'grid', placeItems: 'center', color: 'rgba(255,255,255,.18)', cursor: imgPick.editable ? 'copy' : undefined }}>
             <Icon name="image" size={54} />
           </div>
         )}
-        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(0,0,0,.5),transparent 24%,transparent 66%,rgba(0,0,0,.55))' }} />
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(0,0,0,.45),transparent 22%,transparent 62%,rgba(0,0,0,.62))' }} />
       </div>
       <div className="st-wrap">
         <PhoneStatusBar c={c} iconColor="#fff" />
-        <div style={{ paddingTop: 4 }}>
-          <div className="st-bars">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <i key={i}><b style={{ width: i < st.progress ? '100%' : i === st.progress ? '60%' : '0%' }} /></i>
+        <div style={{ paddingTop: 2 }}>
+          <div className="st-bars" style={{ padding: '2px 12px 0', gap: 4 }}>
+            {deck.items.map((it, i) => (
+              <i key={it.id} style={{ height: 2.5 }}><b style={{ width: i < deck.idx ? '100%' : i === deck.idx ? '55%' : '0%' }} /></i>
             ))}
           </div>
-          {/* header Status WhatsApp: avatar, nama, waktu, pause & close */}
+          {/* header Status WhatsApp: avatar, nama + waktu, tombol pause & tutup */}
           <div className="st-top" style={{ paddingTop: 10, gap: 10 }}>
-            <Avatar src={owner.avatar} name={owner.name} size={34} bg="#25d366" />
-            <div style={{ flex: 1 }}>
-              <div className="nm" style={{ fontSize: 14 }}><InlineText value={owner.name || owner.handle} onChange={(v) => onUpdate((d) => { d.contact.name = v; })} /></div>
-              <div className="tm" style={{ fontSize: 11 }}><InlineText value={st.time || 'Just now'} onChange={(v) => onUpdate((d) => { d.story.time = v; })} /></div>
+            <Avatar src={owner.avatar} name={owner.name} size={36} bg="#25d366" />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="nm" style={{ fontSize: 14.5, fontWeight: 600 }}><InlineText value={owner.name || owner.handle} onChange={(v) => onUpdate((d) => { d.contact.name = v; })} /></div>
+              <div className="tm" style={{ fontSize: 11.5, opacity: .82 }}><InlineText value={time || 'Just now'} onChange={setCurTime} /></div>
             </div>
-            <Icon name="more" size={20} style={{ opacity: .9 }} />
-            <Icon name="close" size={20} style={{ opacity: .9 }} />
+            {/* ikon pause (dua batang) */}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 22, padding: '0 2px' }}>
+              <i style={{ display: 'block', width: 3, height: 16, borderRadius: 1, background: '#fff' }} />
+              <i style={{ display: 'block', width: 3, height: 16, borderRadius: 1, background: '#fff' }} />
+            </span>
+            <Icon name="close" size={22} style={{ opacity: .95 }} />
           </div>
         </div>
-        {st.music && (
-          <div className="st-music" style={{ background: 'rgba(0,0,0,.4)' }}>
+        {music && (
+          <div className="st-music" style={{ background: 'rgba(0,0,0,.42)' }}>
             <Icon name="music" size={13} />
-            <span style={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}><InlineText value={st.music} onChange={(v) => onUpdate((d) => { d.story.music = v; })} /></span>
+            <span style={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}><InlineText value={music} onChange={setCurMusic} /></span>
           </div>
         )}
-        <div className="st-cap" style={{ paddingBottom: 74, fontSize: 17, fontWeight: 500, textAlign: 'center' }}><InlineText value={st.caption} onChange={(v) => onUpdate((d) => { d.story.caption = v; })} multiline /></div>
-        {/* footer Status: kolom balasan + ikon kamera & share */}
-        <div className="st-reply" style={{ gap: 12 }}>
-          <div className="inp" style={{ flex: 1, border: '1px solid rgba(255,255,255,.35)', background: 'rgba(0,0,0,.22)' }}>
-            <span style={{ flex: 1, opacity: .85 }}>Reply</span>
+        {/* caption kiri-bawah di atas footer, seperti aplikasi aslinya */}
+        <div className="st-cap" style={{ padding: '0 16px 14px', fontSize: 16.5, fontWeight: 500, textAlign: 'left', textShadow: '0 1px 6px rgba(0,0,0,.55)' }}><InlineText value={caption} onChange={setCurCaption} multiline /></div>
+        {/* footer Status iOS: pill Reply (ikon kamera + emoji di dalam) lalu ikon suka (heart) */}
+        <div className="st-reply" style={{ gap: 10, padding: '0 12px 22px' }}>
+          <div style={{ flex: 1, height: 44, borderRadius: 22, border: '1px solid rgba(255,255,255,.4)', background: 'rgba(22,27,32,.62)', display: 'flex', alignItems: 'center', gap: 8, padding: '0 6px 0 12px' }}>
+            <Icon name="camera" size={20} style={{ opacity: .92 }} />
+            <span style={{ flex: 1, fontSize: 14, color: '#fff', opacity: .92 }}><InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} placeholder="Reply" /></span>
+            <Icon name="smile" size={21} style={{ opacity: .92 }} />
           </div>
-          <span style={{ width: 38, height: 38, borderRadius: '50%', background: c.accent, display: 'grid', placeItems: 'center', color: '#fff' }}>
-            <Icon name="send" size={18} />
-          </span>
+          <Icon name="heart" size={26} style={{ color: '#fff' }} />
         </div>
       </div>
+      {/* petunjuk: swipe untuk pindah story */}
+      {deck.multi && !editable && (
+        <span style={{ position: 'absolute', bottom: 86, right: 14, fontSize: 10, opacity: .55, zIndex: 25 }}>{deck.idx + 1}/{deck.items.length}</span>
+      )}
     </div>
   );
 }
@@ -1068,10 +1590,12 @@ function TikTokStory({ s }: { s: Scene }) {
   const st = s.story;
   const user = (s.contact.handle || s.contact.name || 'user').replace(/^@/, '');
   const photo = st.photo;
+  const imgPick = useImagePicker((url) => onUpdate((d) => { d.story.photo = url; }));
   return (
     <div className="screen" style={{ background: '#050506', color: '#f9fafb', display: 'flex', flexDirection: 'column' }}>
+      {imgPick.el}
       {/* kartu foto di tengah (rounded 8) — area atas & bawah hitam */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 54, bottom: 118, overflow: 'hidden', borderRadius: 8 }}>
+      <div onClick={() => imgPick.editable && imgPick.open()} style={{ position: 'absolute', left: 0, right: 0, top: 54, bottom: 118, overflow: 'hidden', borderRadius: 8, cursor: imgPick.editable ? 'copy' : undefined }}>
         {photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(160deg,#2b1b2f 0%,#5a2f4d 45%,#a4485f 100%)', display: 'grid', placeItems: 'center', color: 'rgba(255,255,255,.25)' }}><Icon name="image" size={54} /></div>
         )}
@@ -1123,14 +1647,34 @@ function TikTokStory({ s }: { s: Scene }) {
 export function StoryScreen({ s }: { s: Scene }) {
   const onUpdate = useContext(EditCtx) ?? (() => {});
   const c = ctxOf(s);
+  const editable = useEditable();
+  const st = s.story;
+  const deck = useStoryDeck(s);
+  const swipe = useStorySwipe(deck.prev, deck.next);
+  const cur = deck.cur;
+  const setCurPhoto = (url: string) => onUpdate((d) => {
+    if (d.story.stories?.length) { const it = d.story.stories[deck.idx]; if (it) { it.photo = url; return; } }
+    d.story.photo = url;
+  });
+  const setCurCaption = (v: string) => onUpdate((d) => {
+    if (d.story.stories?.length) { const it = d.story.stories[deck.idx]; if (it) { it.caption = v; return; } }
+    d.story.caption = v;
+  });
+  const setCurTime = (v: string) => onUpdate((d) => {
+    if (d.story.stories?.length) { const it = d.story.stories[deck.idx]; if (it) { it.time = v; return; } }
+    d.story.time = v;
+  });
+  const imgPick = useImagePicker(setCurPhoto);
   if (s.platform === 'whatsapp') return <WhatsAppStatus s={s} />;
   if (s.platform === 'tiktok') return <TikTokStory s={s} />;
-  const st = s.story;
-  const bars = 4;
+  const photo = deck.multi ? cur.photo : st.photo;
+  const caption = deck.multi ? (cur.caption ?? '') : st.caption;
+  const time = deck.multi ? (cur.time ?? st.time) : st.time;
   return (
-    <div className="screen" style={{ color: '#fff' }}>
-      <div className="st-bg">
-        {st.photo ? <img src={st.photo} alt="" /> : (
+    <div className="screen" style={{ color: '#fff', touchAction: 'pan-y' }} {...swipe}>
+      {imgPick.el}
+      <div className="st-bg" onClick={() => imgPick.editable && imgPick.open()} style={{ cursor: imgPick.editable ? 'copy' : undefined }}>
+        {photo ? <img src={photo} alt="" /> : (
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(160deg,#20283a 0%,#4b3552 52%,#c0846a 100%)', display: 'grid', placeItems: 'center', color: 'rgba(255,255,255,.22)' }}>
             <Icon name="image" size={54} />
           </div>
@@ -1141,27 +1685,30 @@ export function StoryScreen({ s }: { s: Scene }) {
         <PhoneStatusBar c={c} iconColor="#fff" />
         <div style={{ paddingTop: 4 }}>
           <div className="st-bars">
-            {Array.from({ length: bars }).map((_, i) => (
-              <i key={i}><b style={{ width: i < st.progress ? '100%' : i === st.progress ? '55%' : '0%' }} /></i>
+            {deck.items.map((it, i) => (
+              <i key={it.id}><b style={{ width: i < deck.idx ? '100%' : i === deck.idx ? '55%' : '0%' }} /></i>
             ))}
           </div>
           <div className="st-top" style={{ paddingTop: 10 }}>
-            <Avatar src={s.contact.avatar} name={s.contact.name} size={32} bg="#e1306c" />
+            <Avatar src={s.contact.avatar} name={s.contact.name} size={32} bg="#e1306c" pick={(v) => onUpdate((d) => { d.contact.avatar = v; })} />
             <div style={{ flex: 1 }}>
-              <div className="nm"><InlineText value={s.contact.handle || s.contact.name} onChange={(v) => onUpdate((d) => { d.contact.handle = v; })} /> {st.progress > 0 && <span className="tm" style={{ fontWeight: 400 }}>· <InlineText value={st.time} onChange={(v) => onUpdate((d) => { d.story.time = v; })} /></span>}</div>
+              <div className="nm"><InlineText value={s.contact.handle || s.contact.name} onChange={(v) => onUpdate((d) => { d.contact.handle = v; })} /> {deck.idx > 0 || st.progress > 0 ? <span className="tm" style={{ fontWeight: 400 }}>· <InlineText value={time} onChange={setCurTime} /></span> : null}</div>
             </div>
             <Icon name="more" size={20} />
             <Icon name="close" size={20} />
           </div>
         </div>
         {st.music && <div className="st-music"><Icon name="music" size={13} /><span style={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}><InlineText value={st.music} onChange={(v) => onUpdate((d) => { d.story.music = v; })} /></span></div>}
-        <div className="st-cap"><InlineText value={st.caption} onChange={(v) => onUpdate((d) => { d.story.caption = v; })} multiline placeholder="Caption" /></div>
+        <div className="st-cap"><InlineText value={caption} onChange={setCurCaption} multiline placeholder="Caption" /></div>
         <div className="st-reply">
           <div className="inp" style={{ flex: 1 }}><InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} placeholder="Send message" /></div>
           <Icon name="heart" size={24} />
           <Icon name="share" size={22} />
         </div>
       </div>
+      {deck.multi && !editable && (
+        <span style={{ position: 'absolute', bottom: 90, right: 14, fontSize: 10, opacity: .55, zIndex: 25 }}>{deck.idx + 1}/{deck.items.length}</span>
+      )}
     </div>
   );
 }
@@ -1173,6 +1720,7 @@ export function StoryScreen({ s }: { s: Scene }) {
 export function InboxScreen({ s }: { s: Scene }) {
   const c = ctxOf(s), t = c.t;
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  const useGoInbox = useGo();
   return (
     <div className="screen" style={{ background: c.chatBg, color: c.headerText }}>
       <PhoneStatusBar c={c} iconColor={c.headerText} />
@@ -1182,7 +1730,7 @@ export function InboxScreen({ s }: { s: Scene }) {
       </div>
       <div className="scroll">
         {s.inbox.map((it) => (
-          <div key={it.id} className="li-row" style={{ borderBottom: `1px solid ${c.border}`, padding: '10px 14px' }}>
+          <div key={it.id} className="li-row" onClick={() => useGoInbox?.('chat')} style={{ borderBottom: `1px solid ${c.border}`, padding: '10px 14px', cursor: 'pointer' }}>
             <div style={{ position: 'relative' }}>
               <Avatar src={it.avatar} name={it.name} size={48} bg={c.t.brand} />
               {it.online && <span style={{ position: 'absolute', right: 0, bottom: 1, width: 12, height: 12, borderRadius: '50%', background: '#34c759', border: `2px solid ${c.chatBg}` }} />}
@@ -1212,9 +1760,135 @@ export function InboxScreen({ s }: { s: Scene }) {
 /* Activity                                                            */
 /* ------------------------------------------------------------------ */
 
+export function IGTabBar({ s, active = -1 }: { s: Scene; active?: number }) {
+  const c = ctxOf(s);
+  const items = ['home', 'search', 'plus', 'reels', 'user'];
+  return (
+    <div style={{ flex: 'none', height: 64, padding: '8px 10px 22px', display: 'flex', alignItems: 'center', justifyContent: 'space-around', background: c.chatBg, borderTop: `1px solid ${c.border}`, color: c.headerText }}>
+      {items.map((n, i) => (
+        <span key={n} style={{ display: 'grid', placeItems: 'center', color: c.headerText }}>
+          {n === 'plus' ? (
+            <span style={{ width: 30, height: 30, borderRadius: 9, border: `2px solid ${c.headerText}`, display: 'grid', placeItems: 'center' }}><Icon name="plus" size={18} strokeWidth={2.2} /></span>
+          ) : n === 'user' ? (
+            <span style={{ width: 28, height: 28, borderRadius: '50%', padding: 1.5, border: i === active ? `1.5px solid ${c.headerText}` : '1.5px solid transparent' }}>
+              <Avatar src={s.me.avatar} name={s.me.name || 'Me'} size={25} bg="#7c8cf8" />
+            </span>
+          ) : (
+            <Icon name={n} size={25} strokeWidth={i === active ? 2.2 : 1.7} style={i === active && n === 'home' ? { fill: c.headerText } : undefined} />
+          )}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Activity TikTok (layar Inbox → All activity): tab All activity/Likes/Comments/Followers/Mentions, baris notifikasi + tab bar TikTok. */
+function TikTokActivityScreen({ s }: { s: Scene }) {
+  const c = ctxOf(s);
+  const onUpdate = useContext(EditCtx) ?? (() => {});
+  const go = useGo();
+  const [tab, setTab] = useState(0);
+  const tabs = ['All activity', 'Likes', 'Comments', 'Followers', 'Mentions'];
+  const iconOf: Record<string, string> = { like: 'heartFill', comment: 'comment', follow: 'user', mention: 'external', gift: 'gift' };
+  const label: Record<string, string> = { like: 'liked your comment', comment: 'commented on your video', follow: 'started following you', mention: 'mentioned you in a comment', gift: 'sent you a gift' };
+  return (
+    <div className="screen" style={{ background: '#000000', color: '#ffffff' }}>
+      <PhoneStatusBar c={{ ...c, dark: true }} iconColor="#fff" />
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 14px 8px' }}>
+        <span style={{ fontSize: 23, fontWeight: 800, letterSpacing: '-.01em' }}>Inbox</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 18 }}><Icon name="send" size={21} /><Icon name="settings" size={21} /></span>
+      </div>
+      <div style={{ flex: 'none', display: 'flex', gap: 16, padding: '0 14px', borderBottom: '1px solid rgba(255,255,255,.12)', overflow: 'hidden' }}>
+        {tabs.map((t, i) => (
+          <span key={t} onClick={() => setTab(i)} style={{ fontSize: 13.5, fontWeight: i === tab ? 700 : 500, color: i === tab ? '#fff' : 'rgba(255,255,255,.55)', padding: '8px 0 10px', borderBottom: i === tab ? '2px solid #fff' : '2px solid transparent', whiteSpace: 'nowrap' }}>{t}</span>
+        ))}
+      </div>
+      <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        {s.notifications.map((n) => (
+          <div key={n.id} onClick={() => go?.('post')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', cursor: go ? 'pointer' : undefined }}>
+            <div style={{ position: 'relative', flex: 'none' }}>
+              <Avatar src={n.avatar} name={n.name} size={46} bg="#2a2a2e" />
+              <span style={{ position: 'absolute', right: -4, bottom: -4, width: 21, height: 21, borderRadius: '50%', background: n.type === 'like' || n.type === 'gift' ? '#fe2c55' : '#00aed0', display: 'grid', placeItems: 'center', color: '#fff', border: '1.5px solid #000' }}>
+                <Icon name={iconOf[n.type] || 'bell'} size={11} strokeWidth={2} />
+              </span>
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, lineHeight: 1.35 }}>
+                <b><InlineText value={n.name} onChange={(v) => onUpdate((d) => { const x = d.notifications.find((k) => k.id === n.id); if (x) x.name = v; })} /></b>{' '}
+                <span style={{ color: 'rgba(255,255,255,.78)' }}><InlineText value={n.text || label[n.type]} onChange={(v) => onUpdate((d) => { const x = d.notifications.find((k) => k.id === n.id); if (x) x.text = v; })} /></span>
+              </div>
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,.5)', marginTop: 3 }}>
+                <InlineText value={n.time} onChange={(v) => onUpdate((d) => { const x = d.notifications.find((k) => k.id === n.id); if (x) x.time = v; })} /> ago
+              </div>
+            </div>
+            {n.type === 'follow' ? (
+              <span style={{ padding: '5px 13px', borderRadius: 4, background: '#fe2c55', fontSize: 12.5, fontWeight: 700, flex: 'none' }}>Follow back</span>
+            ) : (
+              <span style={{ width: 40, height: 52, borderRadius: 4, background: '#2a2a2e', display: 'grid', placeItems: 'center', color: 'rgba(255,255,255,.35)', flex: 'none' }}><Icon name="play" size={15} /></span>
+            )}
+          </div>
+        ))}
+      </div>
+      <TikTokTabBar active={3} />
+    </div>
+  );
+}
+
+/** Activity Instagram: judul Activity + chip All/Likes/Comments/Follows, baris notifikasi dengan badge ikon warna, tab bar IG (Home/Search/+/Reels/Profile). */
+function InstagramActivityScreen({ s }: { s: Scene }) {
+  const c = ctxOf(s);
+  const onUpdate = useContext(EditCtx) ?? (() => {});
+  const go = useGo();
+  const [tab, setTab] = useState(0);
+  const tabs = ['All', 'Likes', 'Comments', 'Follows'];
+  const iconCol: Record<string, string> = { like: '#ff3040', comment: '#0095f6', follow: '#0095f6', mention: '#0095f6', gift: '#ff3040' };
+  const label: Record<string, string> = { like: 'liked your post.', comment: 'commented on your post.', follow: 'started following you.', mention: 'mentioned you in a comment.', gift: 'sent you a gift.' };
+  return (
+    <div className="screen" style={{ background: c.chatBg, color: c.headerText }}>
+      <PhoneStatusBar c={c} iconColor={c.headerText} />
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 16px 8px' }}>
+        <span style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-.01em' }}>Activity</span>
+        <Icon name="bell" size={22} />
+      </div>
+      <div style={{ flex: 'none', display: 'flex', gap: 8, padding: '0 16px 10px' }}>
+        {tabs.map((t, i) => (
+          <span key={t} onClick={() => setTab(i)} style={{ padding: '5px 13px', borderRadius: 99, fontSize: 13, fontWeight: 600, background: i === tab ? c.headerText : (c.dark ? 'rgba(255,255,255,.1)' : '#efefef'), color: i === tab ? c.chatBg : c.headerText }}>{t}</span>
+        ))}
+      </div>
+      <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        {s.notifications.map((n) => (
+          <div key={n.id} onClick={() => go?.('post')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 16px', cursor: go ? 'pointer' : undefined }}>
+            <div style={{ position: 'relative', flex: 'none' }}>
+              <Avatar src={n.avatar} name={n.name} size={44} bg={c.t.brand} />
+              <span style={{ position: 'absolute', right: -3, bottom: -3, width: 20, height: 20, borderRadius: '50%', background: iconCol[n.type] || '#0095f6', display: 'grid', placeItems: 'center', color: '#fff', border: `2px solid ${c.chatBg}` }}>
+                <Icon name={n.type === 'like' ? 'heartFill' : n.type === 'comment' ? 'comment' : n.type === 'gift' ? 'gift' : 'user'} size={10} strokeWidth={2} />
+              </span>
+            </div>
+            <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.38 }}>
+              <b><InlineText value={n.name} onChange={(v) => onUpdate((d) => { const x = d.notifications.find((k) => k.id === n.id); if (x) x.name = v; })} /></b>{' '}
+              <InlineText value={n.text || label[n.type]} onChange={(v) => onUpdate((d) => { const x = d.notifications.find((k) => k.id === n.id); if (x) x.text = v; })} />
+              {' '}<span style={{ color: c.dark ? 'rgba(255,255,255,.45)' : 'rgba(0,0,0,.42)' }}>
+                <InlineText value={n.time} onChange={(v) => onUpdate((d) => { const x = d.notifications.find((k) => k.id === n.id); if (x) x.time = v; })} /> ago
+              </span>
+            </div>
+            {n.type === 'follow' ? (
+              <span style={{ padding: '6px 13px', borderRadius: 8, background: '#0095f6', color: '#fff', fontSize: 12.5, fontWeight: 700, flex: 'none' }}>Follow</span>
+            ) : n.type !== 'mention' ? (
+              <span style={{ width: 44, height: 44, borderRadius: 4, background: c.dark ? '#262626' : '#efefef', display: 'grid', placeItems: 'center', color: 'rgba(128,128,128,.5)', flex: 'none' }}><Icon name="image" size={18} /></span>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <IGTabBar s={s} active={-1} />
+    </div>
+  );
+}
+
 export function ActivityScreen({ s }: { s: Scene }) {
   const c = ctxOf(s);
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  if (c.t.id === 'tiktok') return <TikTokActivityScreen s={s} />;
+  if (c.t.id === 'instagram') return <InstagramActivityScreen s={s} />;
   const groups: [string, string[]][] = [['Today', ['like', 'comment', 'follow', 'mention']], ['This week', ['like', 'comment']]];
   void groups;
   const label: Record<string, string> = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you', mention: 'mentioned you', gift: 'sent you a gift' };
@@ -1258,8 +1932,18 @@ export function FeedScreen({ s }: { s: Scene }) {
   const c = ctxOf(s);
   const onUpdate = useContext(EditCtx) ?? (() => {});
   const [likes, setLikes] = useState<Record<string, boolean>>({});
+  const editable = useEditable();
+  const feedFileRef = useRef<HTMLInputElement | null>(null);
+  const feedTargetRef = useRef<string | null>(null);
+  const openFeedPicker = (id: string) => { if (!editable) return; feedTargetRef.current = id; feedFileRef.current?.click(); };
   return (
     <div className="screen" style={{ background: c.chatBg, color: c.headerText }}>
+      {editable && <input ref={feedFileRef} type="file" accept="image/*" hidden onChange={(e) => {
+        const f = e.target.files?.[0];
+        const id = feedTargetRef.current;
+        if (f && id) { const fr = new FileReader(); fr.onload = () => onUpdate((d) => { const it = d.feed.find((x) => x.id === id); if (it) it.image = String(fr.result); }); fr.readAsDataURL(f); }
+        e.currentTarget.value = '';
+      }} />}
       <PhoneStatusBar c={c} iconColor={c.headerText} />
       <div className="topbar">
         <div className="ttl" style={{ fontFamily: 'var(--font)' }}>{c.t.name}</div>
@@ -1268,37 +1952,52 @@ export function FeedScreen({ s }: { s: Scene }) {
       <div className="scroll" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {s.feed.map((it) => (
           <div key={it.id} style={{ paddingBottom: 10, borderBottom: `8px solid ${c.dark ? 'rgba(255,255,255,.05)' : 'rgba(120,120,128,.08)'}` }}>
-            <div className="po-head" style={{ padding: '6px 14px 8px' }}>
-              <Avatar src={it.avatar} name={it.name} size={34} bg={c.t.brand} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="nm"><InlineText value={it.handle} onChange={(v) => onUpdate((d) => { const f = d.feed.find((x) => x.id === it.id); if (f) f.handle = v; })} /> {it.verified && <Verified size={12} />}</div>
-                <div className="sub"><InlineText value={it.location || it.time} onChange={(v) => onUpdate((d) => { const f = d.feed.find((x) => x.id === it.id); if (f) f.location = v; })} /></div>
-              </div>
-              <Icon name="more" size={19} />
-            </div>
-            <div style={{ width: '100%', aspectRatio: '4/3', background: it.image ? undefined : 'linear-gradient(140deg,#dde3ef,#bfc8da)', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
-              {it.image ? <img src={it.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Icon name="image" size={34} style={{ opacity: .3 }} />}
-            </div>
-            <div className="po-actions" style={{ padding: '9px 14px 2px' }}>
-              <span onClick={() => setLikes((l) => ({ ...l, [it.id]: !l[it.id] }))} style={{ color: likes[it.id] ? '#ff3040' : undefined }}>
-                <Icon name="heart" size={22} strokeWidth={likes[it.id] ? 0 : 1.7} style={likes[it.id] ? { fill: '#ff3040' } : undefined} />
-              </span>
-              <Icon name="comment" size={21} /><Icon name="send" size={21} />
-              <span className="right"><Icon name="bookmark" size={21} /></span>
-            </div>
-            <div className="po-likes" style={{ fontSize: 12.5 }}>
-              <InlineText value={`${(it.likes + (likes[it.id] ? 1 : 0)).toLocaleString()} likes`} onChange={(v) => { const n = parseInt(v.replace(/[^0-9]/g, ''), 10); onUpdate((d) => { const f = d.feed.find((x) => x.id === it.id); if (f && Number.isFinite(n)) f.likes = n; }); }} />
-            </div>
-            <div className="po-cap" style={{ fontSize: 12.5 }}><InlineText value={it.handle} onChange={(v) => onUpdate((d) => { const f = d.feed.find((x) => x.id === it.id); if (f) f.handle = v; })} />{' '}<InlineText value={it.text} onChange={(v) => onUpdate((d) => { const f = d.feed.find((x) => x.id === it.id); if (f) f.text = v; })} multiline /></div>
-            <div className="po-cap" style={{ fontSize: 12, opacity: .5 }}>View all {it.comments} comments</div>
+            {/* Pinterest: grid rekomendasi gambar penuh lebar, tidak ada avatar/header per pin */}
+            {c.t.id === 'pinterest' ? (
+              <>
+                <div onClick={() => openFeedPicker(it.id)} style={{ width: '100%', aspectRatio: '4/5', background: '#e6e6e6', position: 'relative', overflow: 'hidden', cursor: editable ? 'copy' : undefined }}>
+                  {it.image ? <img src={it.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', background: '#d9d9d9', display: 'grid', placeItems: 'center', color: '#999' }}>{it.text || 'Add image'}</div>}
+                  <span style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(0,0,0,.55)', color: '#fff', fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 8 }}>{it.likes ? it.likes.toLocaleString() : '--'}</span>
+                </div>
+                <div style={{ padding: '8px 14px 4px', fontSize: 12.5 }}><InlineText value={it.text} onChange={(v) => onUpdate((d) => { const f = d.feed.find((x) => x.id === it.id); if (f) f.text = v; })} placeholder="Add a comment…" /></div>
+              </>
+            ) : (
+              <>
+                <div className="po-head" style={{ padding: '6px 14px 8px' }}>
+                  <Avatar src={it.avatar} name={it.name} size={34} bg={c.t.brand} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="nm"><InlineText value={it.handle} onChange={(v) => onUpdate((d) => { const f = d.feed.find((x) => x.id === it.id); if (f) f.handle = v; })} /> {it.verified && <Verified size={12} />}</div>
+                    <div className="sub"><InlineText value={it.location || it.time} onChange={(v) => onUpdate((d) => { const f = d.feed.find((x) => x.id === it.id); if (f) f.location = v; })} /></div>
+                  </div>
+                  <Icon name="more" size={19} />
+                </div>
+                <div onClick={() => openFeedPicker(it.id)} style={{ width: '100%', aspectRatio: '4/3', background: it.image ? undefined : 'linear-gradient(140deg,#dde3ef,#bfc8da)', display: 'grid', placeItems: 'center', overflow: 'hidden', cursor: editable ? 'copy' : undefined }}>
+                  {it.image ? <img src={it.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Icon name="image" size={34} style={{ opacity: .3 }} />}
+                </div>
+                <div className="po-actions" style={{ padding: '9px 14px 2px' }}>
+                  <span onClick={() => setLikes((l) => ({ ...l, [it.id]: !l[it.id] }))} style={{ color: likes[it.id] ? '#ff3040' : undefined }}>
+                    <Icon name="heart" size={22} strokeWidth={likes[it.id] ? 0 : 1.7} style={likes[it.id] ? { fill: '#ff3040' } : undefined} />
+                  </span>
+                  <Icon name="comment" size={21} /><Icon name="send" size={21} />
+                  <span className="right"><Icon name="bookmark" size={21} /></span>
+                </div>
+                <div className="po-likes" style={{ fontSize: 12.5 }}>
+                  <InlineText value={`${(it.likes + (likes[it.id] ? 1 : 0)).toLocaleString()} likes`} onChange={(v) => { const n = parseInt(v.replace(/[^0-9]/g, ''), 10); onUpdate((d) => { const f = d.feed.find((x) => x.id === it.id); if (f && Number.isFinite(n)) f.likes = n; }); }} />
+                </div>
+                <div className="po-cap" style={{ fontSize: 12.5 }}><InlineText value={it.handle} onChange={(v) => onUpdate((d) => { const f = d.feed.find((x) => x.id === it.id); if (f) f.handle = v; })} />{' '}<InlineText value={it.text} onChange={(v) => onUpdate((d) => { const f = d.feed.find((x) => x.id === it.id); if (f) f.text = v; })} multiline /></div>
+                <div className="po-cap" style={{ fontSize: 12, opacity: .5 }}>View all {it.comments} comments</div>
+              </>
+            )}
           </div>
         ))}
       </div>
+      {c.t.id === 'instagram' ? <IGTabBar s={s} active={0} /> : (
       <div className="tabbar" style={{ color: c.headerText, borderColor: c.border }}>
         {['home', 'search', 'plus', 'heart', 'user'].map((n, i) => (
           <span key={n} className={`tab ${i === 0 ? 'on' : ''}`}><Icon name={n} size={21} /></span>
         ))}
       </div>
+      )}
     </div>
   );
 }
@@ -1485,11 +2184,12 @@ export function ScreensScreen({ s }: { s: Scene }) {
     <div className="screen" style={{ background: '#000', color: '#fff' }}>
       <div style={{ position: 'absolute', inset: 0, background: bg }} />
       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(0,0,0,.25),transparent 15%,transparent 72%,rgba(0,0,0,.28))' }} />
-      <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', height: '100%', paddingTop: 4 }}>
+      <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', height: '100%', paddingTop: 6 }}>
+        {/* status bar iOS home screen — menyatu di atas layar, bukan panel terpisah */}
         <PhoneStatusBar c={{ ...c, s: { ...s, status: { ...s.status, clock: sc.clock } } }} iconColor="#fff" />
-        {/* notifikasi iOS di home screen — menimpa aplikasi (overlay), grid tidak bergeser */}
+        {/* notifikasi iOS di home screen — menimpa (overlay) widget/apk, grid tidak bergeser */}
         {(sc.notifs || []).length > 0 && (
-          <div style={{ position: 'absolute', top: 30, left: 0, right: 0, zIndex: 3, display: 'flex', flexDirection: 'column', gap: 6, padding: '0 12px', pointerEvents: 'none' }}>
+          <div style={{ position: 'absolute', top: 44, left: 0, right: 0, zIndex: 3, display: 'flex', flexDirection: 'column', gap: 6, padding: '0 12px', pointerEvents: 'none' }}>
             {(sc.notifs || []).slice(0, 2).map((n) => {
               const pid = (n.platform || 'instagram') as PlatformId;
               return (
@@ -1559,6 +2259,16 @@ export function ScreensScreen({ s }: { s: Scene }) {
 }
 
 export function ScreenContent({ s, selectedMsg, onSelectMsg }: { s: Scene; selectedMsg?: string | null; onSelectMsg?: (id: string) => void }) {
+  /* layar khusus BeReal, Saldo (bank/e-wallet), Berita */
+  if (s.platform === 'bereal') {
+    return s.format === 'capture' ? <BeRealCaptureScreen s={s} /> : <BeRealPostScreen s={s} />;
+  }
+  if (s.platform === 'saldo') return <SaldoScreen s={s} />;
+  if (s.platform === 'berita') {
+    if (s.format === 'tv') return <NewsTvScreen s={s} />;
+    if (s.format === 'koran') return <NewsPaperScreen s={s} />;
+    return <NewsBreakingScreen s={s} />;
+  }
   /* layar khusus X (DM, balasan, thread, notifikasi, block) */
   if (s.platform === 'x') {
     switch (s.format) {
@@ -1581,7 +2291,7 @@ export function ScreenContent({ s, selectedMsg, onSelectMsg }: { s: Scene; selec
   switch (s.format) {
     case 'chat': return <ChatScreen s={s} selectedMsg={selectedMsg} onSelectMsg={onSelectMsg} />;
     case 'group': return <ChatScreen s={s} selectedMsg={selectedMsg} onSelectMsg={onSelectMsg} group />;
-    case 'calls': return <IncomingCallScreen s={s} />;
+    case 'calls': return s.platform === 'discord' ? <DiscordVCScreen s={s} /> : <IncomingCallScreen s={s} />;
     case 'videoCall': return <VideoCallScreen s={s} />;
     case 'contacts': return <ContactsScreen s={s} />;
     case 'post': return <PostScreen s={s} />;
@@ -1593,6 +2303,8 @@ export function ScreenContent({ s, selectedMsg, onSelectMsg }: { s: Scene; selec
     case 'live': return <LiveScreen s={s} />;
     case 'feed': return <FeedScreen s={s} />;
     case 'profile': return <AppProfileScreen s={s} />;
+    case 'playlist': return <SpotifyPlaylistScreen s={s} />;
+    case 'blend': return <SpotifyBlendScreen s={s} />;
     case 'screens': return <ScreensScreen s={s} />;
     case 'block': return <NoticeScreen s={s} kind="block" />;
     case 'suspension': return <NoticeScreen s={s} kind="suspension" />;
@@ -1606,11 +2318,29 @@ export function ScreenContent({ s, selectedMsg, onSelectMsg }: { s: Scene; selec
 /* Device frame                                                        */
 /* ------------------------------------------------------------------ */
 
-export function Device({ s, zoom, selectedMsg, onSelectMsg, children }: {
-  s: Scene; zoom: number; selectedMsg?: string | null; onSelectMsg?: (id: string) => void; children?: ReactNode;
+export function Device({ s, zoom, selectedMsg, onSelectMsg, children, bare }: {
+  s: Scene; zoom: number; selectedMsg?: string | null; onSelectMsg?: (id: string) => void; children?: ReactNode; bare?: boolean;
 }) {
   const size = deviceSize(s.device.model);
   const kind = s.device.kind;
+  if (bare) {
+    /* Mode APK: hanya layar — tanpa bingkai HP, bezel, island, atau tombol samping. */
+    const w = size.w * zoom;
+    const h = size.h * zoom;
+    return (
+      <div className="dev dev-bare" style={{ width: w, height: h }}>
+        <div
+          className="dev-screen"
+          style={{
+            width: 375, height: Math.round(size.h * (375 / size.w)), borderRadius: 0,
+            transform: `scale(${zoom * size.w / 375})`, transformOrigin: 'top left', position: 'absolute', left: 0, top: 0,
+          }}
+        >
+          {children ?? <ScreenContent s={s} selectedMsg={selectedMsg} onSelectMsg={onSelectMsg} />}
+        </div>
+      </div>
+    );
+  }
   const bezel = kind === 'iphone' ? 12 : 9;
   const frameW = (size.w + bezel * 2) * zoom;
   const frameH = (size.h + bezel * 2) * zoom;

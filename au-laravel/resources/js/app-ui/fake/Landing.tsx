@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PRESETS, THEMES, defaultScene, deviceSize } from './data';
+import { FORMATS, PLATFORMS, PRESETS, THEMES, defaultScene, deviceSize } from './data';
 import type { FormatId, PlatformId } from './data';
 import { PreviewThumb } from './Thumbs';
 import { Device } from './Screens';
 import { Icon } from './icons';
 import { BrandLogo } from './BrandLogo';
+import { MoonLogo } from './Mobile';
 
 /* ------------------------------------------------------------------ */
 /* Hero: iPhone melayang dengan layar chat beranimasi                  */
@@ -135,7 +136,7 @@ export function Reveal({ children, delay = 0, className = '' }: { children: Reac
 /* Landing page                                                        */
 /* ------------------------------------------------------------------ */
 
-const MARQUEE_PLATFORMS = ['whatsapp', 'imessage', 'instagram', 'tiktok', 'x', 'telegram', 'discord', 'facebook', 'snapchat', 'youtube', 'linkedin', 'spotify', 'line', 'wechat', 'pinterest', 'gmail'] as const;
+const MARQUEE_PLATFORMS = ['whatsapp', 'imessage', 'instagram', 'tiktok', 'x', 'telegram', 'discord', 'facebook', 'snapchat', 'youtube', 'linkedin', 'spotify', 'line', 'pinterest', 'gmail'] as const;
 
 function PlatformMarquee({ onPick }: { onPick: (p: PlatformId) => void }) {
   const row = [...MARQUEE_PLATFORMS, ...MARQUEE_PLATFORMS];
@@ -172,11 +173,11 @@ export default function Landing({
       <div className="rf-land-in">
         {/* ---------------- nav ---------------- */}
         <header className="rf-nav rf-rise">
-          <div className="fk-brand"><span className="fk-brand-mark">RF</span> ReFake <small>Studio</small></div>
+          <div className="fk-brand"><MoonLogo size={30} /> moondelu</div>
           <nav className="fk-nav-links">
-            <button onClick={() => scrollTo('sec-examples')}>Examples</button>
-            <button onClick={() => scrollTo('sec-generators')}>Generators</button>
-            <button onClick={() => scrollTo('sec-how')}>How it works</button>
+            <button onClick={() => scrollTo('sec-examples')}>Contoh</button>
+            <button onClick={() => scrollTo('sec-generators')}>Template</button>
+            <button onClick={() => scrollTo('sec-how')}>Cara pakai</button>
             <button onClick={() => onOpenStudio()}>Studio</button>
           </nav>
           <div className="fk-user">
@@ -184,10 +185,10 @@ export default function Landing({
               <Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} />
             </button>
             {session
-              ? <button className="fk-btn sm primary rf-bubble-pill" onClick={() => onOpenStudio()}>Open Studio</button>
+              ? <button className="fk-btn sm primary rf-bubble-pill" onClick={() => onOpenStudio()}>Buka Studio</button>
               : <>
-                  <button className="fk-btn sm ghost" onClick={() => onRequireAuth('login')}>Log in</button>
-                  <button className="fk-btn sm primary rf-bubble-pill" onClick={() => onRequireAuth('register')}>Sign up free</button>
+                  <button className="fk-btn sm ghost" onClick={() => onRequireAuth('login')}>Masuk</button>
+                  <button className="fk-btn sm primary rf-bubble-pill" onClick={() => onRequireAuth('register')}>Daftar gratis</button>
                 </>}
           </div>
         </header>
@@ -199,22 +200,22 @@ export default function Landing({
           <span className="rf-bubble b5" aria-hidden /><span className="rf-bubble b6" aria-hidden />
           <span className="rf-bubble b7" aria-hidden />
           <div className="rf-hero-copy">
-            <span className="fk-kicker rf-rise d1">Free PNGs · No watermark</span>
-            <h1 className="rf-h1 rf-rise d2">Fake chat screenshots that look <em>real</em>.</h1>
+            <span className="fk-kicker rf-rise d1">PNG gratis · tanpa watermark</span>
+            <h1 className="rf-h1 rf-rise d2">Screenshot chat palsu yang terlihat <em>nyata</em>.</h1>
             <p className="rf-lead rf-rise d3">
-              Build believable chats, posts, stories and profiles for WhatsApp, iMessage, Instagram,
-              TikTok and 13 more platforms — then export a pixel-perfect PNG in one click.
+              Buat chat, postingan, story, dan profil yang meyakinkan untuk WhatsApp, iMessage, Instagram,
+              TikTok dan {PLATFORMS.length - 5} tools lainnya — lalu export PNG tajam dalam sekali klik.
             </p>
             <div className="fk-cta-row rf-rise d4">
               {session
-                ? <button className="fk-btn lg primary" onClick={() => onOpenStudio()}>Open the studio <Icon name="arrowRight" size={16} /></button>
+                ? <button className="fk-btn lg primary" onClick={() => onOpenStudio()}>Buka studio <Icon name="arrowRight" size={16} /></button>
                 : <>
-                    <button className="fk-btn lg primary" onClick={() => onRequireAuth('register')}>Start creating — it&apos;s free <Icon name="arrowRight" size={16} /></button>
-                    <button className="fk-btn lg" onClick={() => onRequireAuth('login')}>Log in</button>
+                    <button className="fk-btn lg primary" onClick={() => onRequireAuth('register')}>Mulai buat — gratis <Icon name="arrowRight" size={16} /></button>
+                    <button className="fk-btn lg" onClick={() => onRequireAuth('login')}>Masuk</button>
                   </>}
             </div>
             <div className="rf-hero-note rf-rise d5">
-              {session ? <>Signed in as <b>{session.name}</b>. Welcome back!</> : <>Demo account: <b>demo@refake.design</b> / <b>demo1234</b></>}
+              {session ? <>Masuk sebagai <b>{session.name}</b>. Selamat datang kembali!</> : <>Akun demo: <b>demo@refake.design</b> / <b>demo1234</b></>}
             </div>
           </div>
           <HeroPhone />
@@ -227,16 +228,16 @@ export default function Landing({
           <section className="rf-stats">
             <div className="rf-stat"><b>{PLATFORMS.length}</b><span>Tools</span></div>
             <div className="rf-stat"><b>{FORMATS.length}</b><span>Template</span></div>
-            <div className="rf-stat"><b>{presetCount}+</b><span>Ready-made scenes</span></div>
-            <div className="rf-stat"><b>3×</b><span>PNG export</span></div>
+            <div className="rf-stat"><b>{presetCount}+</b><span>Scene siap pakai</span></div>
+            <div className="rf-stat"><b>3×</b><span>Export PNG</span></div>
           </section>
         </Reveal>
 
         {/* ---------------- examples ---------------- */}
         <section className="fk-section" id="sec-examples">
-          <Reveal><div className="fk-sec-k"><span className="rf-sec-bubble" />Real exports</div></Reveal>
-          <Reveal delay={60}><h2 className="fk-sec-h">See what the editor actually makes.</h2></Reveal>
-          <Reveal delay={120}><p className="rf-lead" style={{ marginBottom: 22 }}>Start with a believable scene, then change every name, photo, message and timestamp.</p></Reveal>
+          <Reveal><div className="fk-sec-k"><span className="rf-sec-bubble" />Contoh hasil</div></Reveal>
+          <Reveal delay={60}><h2 className="fk-sec-h">Lihat hasil yang benar-benar dibuat editor ini.</h2></Reveal>
+          <Reveal delay={120}><p className="rf-lead" style={{ marginBottom: 22 }}>Mulai dari scene yang meyakinkan, lalu ganti nama, foto, pesan, dan jam sesukamu.</p></Reveal>
           <div className="fk-grid-3">
             {['wa-final-cut', 'tt-dm-coaching', 'ig-dm-art', 'im-blue', 'ig-post-set', 'tt-comments'].map((id, i) => (
               <Reveal key={id} delay={i * 70}>
@@ -248,30 +249,30 @@ export default function Landing({
 
         {/* ---------------- generators ---------------- */}
         <section className="fk-section" id="sec-generators">
-          <Reveal><div className="fk-sec-k"><span className="rf-sec-bubble" />Pick a surface</div></Reveal>
-          <Reveal delay={60}><h2 className="fk-sec-h">Every template, every tool.</h2></Reveal>
+          <Reveal><div className="fk-sec-k"><span className="rf-sec-bubble" />Pilih template</div></Reveal>
+          <Reveal delay={60}><h2 className="fk-sec-h">Semua template, semua tools.</h2></Reveal>
           <div className="rf-fmt-grid">
             {[
-              ['chat', 'Chat', 'One-on-one conversation with voice notes, photos and read receipts.', 'comment'],
-              ['group', 'Group chat', 'Group conversation with multiple senders and avatars.', 'users'],
-              ['comments', 'Comments', 'Comment thread with replies, likes and creator badges.', 'comment'],
-              ['story', 'Story', 'Full-screen story with progress bars, music and caption.', 'eye'],
-              ['post', 'Post', 'Image post with likes, caption, location and action row.', 'image'],
-              ['feed', 'Feed', 'Scrolling feed of posts from multiple accounts.', 'grid'],
-              ['activity', 'Activity', 'Notifications: likes, comments, follows and mentions.', 'bell'],
-              ['inbox', 'Inbox', 'Chat list with previews, unread badges and online dots.', 'folder'],
-              ['calls', 'Call log', 'Incoming, outgoing and missed calls with duration.', 'phone'],
-              ['videoCall', 'Video call', 'Full-screen video call UI with controls.', 'video'],
-              ['contacts', 'Contacts', 'Contact list with avatars and about text.', 'users'],
-              ['profile', 'Profile', 'Profile page with stats, highlights and photo grid.', 'user'],
-              ['screens', 'Lockscreen iOS', 'Latest iOS lock screen: big clock, widgets, quick actions.', 'lock'],
+              ['chat', 'Chat', 'Percakapan berdua dengan voice note, foto, dan centang baca.', 'comment'],
+              ['group', 'Group chat', 'Grup chat dengan banyak pengirim dan avatar.', 'users'],
+              ['comments', 'Comments', 'Kolom komentar dengan balasan, suka, dan badge kreator.', 'comment'],
+              ['story', 'Story', 'Story layar penuh dengan progress bar, musik, dan caption.', 'eye'],
+              ['post', 'Post', 'Post gambar dengan suka, caption, lokasi, dan tombol aksi.', 'image'],
+              ['feed', 'Feed', 'Feed berisi postingan dari banyak akun.', 'grid'],
+              ['activity', 'Activity', 'Notifikasi: suka, komentar, follow, dan mention.', 'bell'],
+              ['inbox', 'Inbox', 'Daftar chat dengan preview, badge belum dibaca, dan titik online.', 'folder'],
+              ['calls', 'Call log', 'Riwayat panggilan masuk, keluar, dan tak terjawab.', 'phone'],
+              ['videoCall', 'Video call', 'Tampilan panggilan video layar penuh dengan kontrolnya.', 'video'],
+              ['contacts', 'Contacts', 'Daftar kontak dengan avatar dan teks about.', 'users'],
+              ['profile', 'Profile', 'Halaman profil dengan statistik, highlight, dan grid foto.', 'user'],
+              ['screens', 'Lockscreen iOS', 'Lock screen iOS terbaru: jam besar, widget, aksi cepat.', 'lock'],
             ].map(([id, name, desc, icon], i) => (
               <Reveal key={id} delay={(i % 3) * 70}>
                 <button className="rf-fmt-card" onClick={() => openFormat(id)}>
                   <span className="rf-fmt-ico"><Icon name={icon} size={17} /></span>
                   <span className="rf-fmt-name">{name}</span>
                   <span className="rf-fmt-desc">{desc}</span>
-                  <span className="rf-fmt-go">Open <Icon name="arrowRight" size={13} /></span>
+                  <span className="rf-fmt-go">Buka <Icon name="arrowRight" size={13} /></span>
                 </button>
               </Reveal>
             ))}
@@ -280,13 +281,13 @@ export default function Landing({
 
         {/* ---------------- how it works ---------------- */}
         <section className="fk-section" id="sec-how">
-          <Reveal><div className="fk-sec-k"><span className="rf-sec-bubble" />Workflow</div></Reveal>
-          <Reveal delay={60}><h2 className="fk-sec-h">Three moves, then you are exporting.</h2></Reveal>
+          <Reveal><div className="fk-sec-k"><span className="rf-sec-bubble" />Alur kerja</div></Reveal>
+          <Reveal delay={60}><h2 className="fk-sec-h">Tiga langkah, lalu langsung export.</h2></Reveal>
           <div className="rf-steps">
             {[
-              ['01', 'Pick a surface.', 'Choose the template and tools — chat, comments, story, post, feed, inbox, profile and more.'],
-              ['02', 'Edit the details.', 'Names, avatars, timestamps, bubbles, status bar, battery, wallpaper, every message.'],
-              ['03', 'Export the scene.', 'Switch between iPhone and Android frames, zoom the canvas, shoot a 3× PNG.'],
+              ['01', 'Pilih template.', 'Pilih template dan tools — chat, comments, story, post, feed, inbox, profile, dan lainnya.'],
+              ['02', 'Edit detailnya.', 'Nama, avatar, jam, bubble, status bar, baterai, wallpaper, semua pesan.'],
+              ['03', 'Export scene-nya.', 'Ganti frame iPhone/Android, zoom kanvas, lalu ambil PNG 3×.'],
             ].map(([n, t, d], i) => (
               <Reveal key={n} delay={i * 90}>
                 <div className="rf-step">
@@ -302,17 +303,17 @@ export default function Landing({
         <Reveal>
           <section className="rf-cta-final">
             <span className="rf-bubble b2" aria-hidden /><span className="rf-bubble b4" aria-hidden style={{ left: '12%', top: '20%', right: 'auto' }} />
-            <h2>Ready to make your first screenshot?</h2>
-            <p>Free, no watermark, exports in seconds.</p>
+            <h2>Siap membuat screenshot pertamamu?</h2>
+            <p>Gratis, tanpa watermark, export dalam hitungan detik.</p>
             {session
-              ? <button className="fk-btn lg primary" onClick={() => onOpenStudio()}>Open the studio <Icon name="arrowRight" size={16} /></button>
-              : <button className="fk-btn lg primary" onClick={() => onRequireAuth('register')}>Create your free account <Icon name="arrowRight" size={16} /></button>}
+              ? <button className="fk-btn lg primary" onClick={() => onOpenStudio()}>Buka studio <Icon name="arrowRight" size={16} /></button>
+              : <button className="fk-btn lg primary" onClick={() => onRequireAuth('register')}>Buat akun gratis <Icon name="arrowRight" size={16} /></button>}
           </section>
         </Reveal>
 
         <footer className="rf-foot">
-          <span>ReFake Studio · untuk cerita fiksi dan mockup kreatif.</span>
-          <span>Not affiliated with any app shown.</span>
+          <span>moondelu · untuk cerita fiksi dan mockup kreatif.</span>
+          <span>Tidak berafiliasi dengan aplikasi mana pun yang ditampilkan.</span>
         </footer>
       </div>
     </div>
@@ -333,7 +334,7 @@ function PresetCard({ presetId, onOpen }: { presetId: string; onOpen: (p?: Platf
         <div className="tag">{THEMES[p.platform].name} · {p.format}</div>
         <h4>{p.name}</h4>
         <p>{p.desc}</p>
-        <span className="go">Open generator <Icon name="arrowRight" size={14} /></span>
+        <span className="go">Buka generator <Icon name="arrowRight" size={14} /></span>
       </div>
     </button>
   );

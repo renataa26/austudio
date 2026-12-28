@@ -1,0 +1,2 @@
+C:/xampp/htdocs/au-tiktok-studio/au-laravel/android/app/src/main/java/com/moondelu/studio/MainActivity.java
+C:/xampp/htdocs/au-tiktok-studio/au-laravel/android/build/gen/com/moondelu/studio/R.java

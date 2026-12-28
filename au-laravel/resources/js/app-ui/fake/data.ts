@@ -1,15 +1,21 @@
-/* ReFake Studio — data model, tema platform, preset galeri */
+/* moondelu Studio — data model, tema platform, preset galeri */
 
 export type PlatformId =
   | 'whatsapp' | 'imessage' | 'instagram' | 'tiktok' | 'messenger' | 'x'
   | 'telegram' | 'discord' | 'facebook' | 'snapchat' | 'youtube'
-  | 'linkedin' | 'spotify' | 'line' | 'wechat' | 'pinterest' | 'lockscreen'
+  | 'linkedin' | 'spotify' | 'line' | 'pinterest' | 'lockscreen'
   /* email & klasik */
-  | 'gmail' | 'apple_mail' | 'outlook' | 'ios_old';
+  | 'gmail' | 'apple_mail' | 'ios_old'
+  /* tools tambahan: BeReal, Saldo (bank/e-wallet), Berita */
+  | 'bereal' | 'saldo' | 'berita';
 
 export type FormatId = 'chat' | 'group' | 'comments' | 'story' | 'post' | 'feed' | 'live' | 'activity' | 'inbox' | 'calls' | 'videoCall' | 'contacts' | 'profile' | 'screens'
   /* format thefake.design */
-  | 'aiChat' | 'email' | 'block' | 'suspension' | 'replyChain' | 'channel';
+  | 'aiChat' | 'email' | 'block' | 'suspension' | 'replyChain' | 'channel'
+  | 'playlist' | 'blend'
+  /* BeReal, Saldo, Berita */
+  | 'capture' | 'tv' | 'breaking' | 'koran'
+  | 'bca' | 'gopay' | 'bri' | 'dana' | 'mandiri' | 'bni' | 'ovo';
 
 export interface Msg {
   id: string;
@@ -83,6 +89,8 @@ export interface FeedItem {
   location?: string;
 }
 
+export interface StoryItem { id: string; photo?: string; caption?: string; time?: string; music?: string }
+
 export interface Scene {
   format: FormatId;
   platform: PlatformId;
@@ -97,7 +105,13 @@ export interface Scene {
     /** utasan X: bagian lanjutan (thread) di bawah post utama */
     thread?: string[];
   };
-  story: { photo?: string; caption: string; music: string; time: string; progress: number; sub?: string };
+  story: {
+    photo?: string; caption: string; music: string; time: string; progress: number; sub?: string;
+    /** beberapa story berurutan (bisa digeser di layar) — jika kosong pakai photo/caption tunggal */
+    stories?: StoryItem[];
+    /** Foto/caption/waktu story tiap template (platform) — tidak bocor antar platform. */
+    perPlatform?: Partial<Record<PlatformId, Partial<StoryItem> & { sub?: string }>>;
+  };
   comments: Cmt[];
   profile: {
     name: string; handle: string; bio: string; avatar?: string; banner?: string;
@@ -155,6 +169,12 @@ export interface Scene {
   /** format Match (Tinder) */
   /** format Channel Telegram: nama channel, subscriber, postingan */
   channel: { name: string; subscribers: string; bio: string; posts: { id: string; text: string; image?: string; time: string; views: string; reactions: string }[] };
+  /** Spotify: playlist & blend */
+  spotify: {
+    playlistName: string; playlistDesc: string; playlistCreator: string; playlistCover?: string;
+    songs: { id: string; title: string; artist: string; album?: string; dur: string }[];
+    blendName: string; blendWith: string; blendCover?: string;
+  };
   /** pengaturan widget home screen iOS */
   widget: {
     weatherCity: string; weatherTemp: string; weatherCond: string; weatherHiLo: string;
@@ -162,6 +182,15 @@ export interface Scene {
     clockCity: string;
     batteryPct: string; batteryDevice: string; batteryOther: string;
     musicTitle: string; musicArtist: string; musicCover?: string; musicProgress: string;
+  };
+  /** BeReal — dua foto (belakang besar + depan kecil) */
+  bereal: { photo?: string; photoFront?: string; caption: string; countdown: string; name: string; location: string };
+  /** Saldo — layar saldo bank / e-wallet (hanya angka saldo yang diubah) */
+  saldo: { amount: string; name: string; account: string; holder: string };
+  /** Berita — TV live, breaking news, koran */
+  news: {
+    badge: string; channel: string; headline: string; text: string; time: string; image?: string;
+    title: string; body: string; button: string; handle: string; masthead: string; columns: string;
   };
 }
 
@@ -301,13 +330,6 @@ export const THEMES: Record<PlatformId, Theme> = {
     inBg: '#ffffff', inText: '#111111', inBgDark: '#2a2a2a', inTextDark: '#ffffff',
     outBg: '#06c755', outText: '#ffffff', outBgDark: '#06c755', outTextDark: '#ffffff',
   }),
-  wechat: T({
-    id: 'wechat', name: 'WeChat', brand: '#07c160', accent: '#07c160', radius: 6,
-    chatBg: '#f5f5f5', chatBgDark: '#111111', headerBg: '#ededed', headerBgDark: '#1e1e1e',
-    headerText: '#111111', headerTextDark: '#ffffff',
-    inBg: '#ffffff', inText: '#111111', inBgDark: '#2c2c2c', inTextDark: '#ffffff',
-    outBg: '#95ec69', outText: '#111111', outBgDark: '#3eb575', outTextDark: '#ffffff',
-  }),
   pinterest: T({
     id: 'pinterest', name: 'Pinterest', brand: '#e60023', accent: '#e60023', radius: 16,
     chatBg: '#ffffff', chatBgDark: '#111111', headerBg: '#ffffff', headerBgDark: '#111111',
@@ -336,19 +358,33 @@ export const THEMES: Record<PlatformId, Theme> = {
     inBg: '#f2f2f7', inText: '#111111', inBgDark: '#262629', inTextDark: '#ffffff',
     outBg: '#007aff', outText: '#ffffff', outBgDark: '#0a84ff', outTextDark: '#ffffff',
   }),
-  outlook: T({
-    id: 'outlook', name: 'Outlook', brand: '#0f6cbd', accent: '#0f6cbd', radius: 14,
-    chatBg: '#ffffff', chatBgDark: '#1b1a19', headerBg: '#ffffff', headerBgDark: '#252423',
-    headerText: '#242424', headerTextDark: '#ffffff',
-    inBg: '#f3f2f1', inText: '#242424', inBgDark: '#323130', inTextDark: '#ffffff',
-    outBg: '#0f6cbd', outText: '#ffffff', outBgDark: '#0f6cbd', outTextDark: '#ffffff',
-  }),
   ios_old: T({
     id: 'ios_old', name: 'iOS 6 (Classic)', brand: '#34c759', accent: '#007aff', radius: 16, tail: true,
     chatBg: '#f0f0f0', chatBgDark: '#000000', headerBg: 'linear-gradient(#6d94c9,#3f6aa6)', headerBgDark: '#1c1c1e',
     headerText: '#ffffff', headerTextDark: '#ffffff',
     inBg: '#ffffff', inText: '#111111', inBgDark: '#26252a', inTextDark: '#ffffff',
     outBg: '#8fdc6b', outText: '#111111', outBgDark: '#34c759', outTextDark: '#111111',
+  }),
+  bereal: T({
+    id: 'bereal', name: 'BeReal', brand: '#000000', dark: true, accent: '#ffffff', radius: 18,
+    chatBg: '#000000', chatBgDark: '#000000', headerBg: '#000000', headerBgDark: '#000000',
+    headerText: '#ffffff', headerTextDark: '#ffffff',
+    inBg: 'rgba(255,255,255,.16)', inText: '#ffffff', inBgDark: 'rgba(255,255,255,.16)', inTextDark: '#ffffff',
+    outBg: '#ffffff', outText: '#111111', outBgDark: '#ffffff', outTextDark: '#111111',
+  }),
+  saldo: T({
+    id: 'saldo', name: 'Saldo', brand: '#0060af', accent: '#0060af', radius: 18,
+    chatBg: '#f4f6fa', chatBgDark: '#0c1118', headerBg: '#ffffff', headerBgDark: '#11161d',
+    headerText: '#111111', headerTextDark: '#ffffff',
+    inBg: '#eef1f6', inText: '#111111', inBgDark: '#1c2430', inTextDark: '#ffffff',
+    outBg: '#0060af', outText: '#ffffff', outBgDark: '#0060af', outTextDark: '#ffffff',
+  }),
+  berita: T({
+    id: 'berita', name: 'Berita', brand: '#c8102e', accent: '#c8102e', radius: 18,
+    chatBg: '#ffffff', chatBgDark: '#0b0b0b', headerBg: '#ffffff', headerBgDark: '#111111',
+    headerText: '#111111', headerTextDark: '#ffffff',
+    inBg: '#f1f1f1', inText: '#111111', inBgDark: '#262626', inTextDark: '#ffffff',
+    outBg: '#c8102e', outText: '#ffffff', outBgDark: '#c8102e', outTextDark: '#ffffff',
   }),
 };
 
@@ -366,14 +402,15 @@ export const PLATFORMS: { id: PlatformId; name: string; short: string; color: st
   { id: 'discord', name: 'Discord', short: 'DC', color: '#5865f2' },
   { id: 'linkedin', name: 'LinkedIn', short: 'LI', color: '#0a66c2' },
   { id: 'line', name: 'LINE', short: 'LN', color: '#06c755' },
-  { id: 'wechat', name: 'WeChat', short: 'WC', color: '#07c160' },
   { id: 'gmail', name: 'Gmail', short: 'GM', color: '#ea4335' },
   { id: 'apple_mail', name: 'Apple Mail', short: 'AM', color: '#1e88ff' },
-  { id: 'outlook', name: 'Outlook', short: 'OL', color: '#0f6cbd' },
   { id: 'ios_old', name: 'iOS 6 (Classic)', short: 'I6', color: '#34c759' },
   { id: 'spotify', name: 'Spotify', short: 'SP', color: '#1db954' },
   { id: 'pinterest', name: 'Pinterest', short: 'PT', color: '#e60023' },
   { id: 'lockscreen', name: 'iOS Lock & Home', short: 'iOS', color: '#1c1c1e' },
+  { id: 'bereal', name: 'BeReal', short: 'BR', color: '#000000' },
+  { id: 'saldo', name: 'Saldo', short: 'IDR', color: '#0060af' },
+  { id: 'berita', name: 'Berita', short: 'TV', color: '#c8102e' },
 ];
 
 /**
@@ -395,13 +432,14 @@ export const FORMATS_BY_PLATFORM: Record<PlatformId, FormatId[]> = {
   facebook: ['post', 'feed', 'comments', 'profile', 'activity'],
   discord: ['chat', 'calls', 'profile'],
   linkedin: ['chat', 'post', 'comments'],
-  wechat: ['chat', 'calls'],
   apple_mail: ['email'],
   gmail: ['email'],
-  outlook: ['email'],
-  spotify: ['profile'],
+  spotify: ['profile', 'playlist', 'blend'],
   pinterest: ['comments', 'feed', 'profile'],
   lockscreen: ['screens'],
+  bereal: ['post', 'capture'],
+  saldo: ['bca', 'gopay', 'bri', 'dana', 'mandiri', 'bni', 'ovo'],
+  berita: ['tv', 'breaking', 'koran'],
 };
 
 /** Nama format yang mengikuti istilah aplikasi aslinya (mis. WhatsApp = Status, bukan Story). */
@@ -412,6 +450,9 @@ export const FORMAT_NAME_OVERRIDE: Partial<Record<PlatformId, Partial<Record<For
   snapchat: { story: 'Story', inbox: 'Chat' },
   linkedin: { inbox: 'Messaging' },
   tiktok: { comments: 'Comments', replyChain: 'Reply Chain' },
+  bereal: { capture: 'Kamera', post: 'Post' },
+  saldo: { bca: 'BCA', gopay: 'GoPay', bri: 'BRI', dana: 'DANA', mandiri: 'Mandiri', bni: 'BNI', ovo: 'OVO' },
+  berita: { tv: 'TV Live', breaking: 'Breaking News', koran: 'Koran' },
 };
 
 export function formatName(platform: PlatformId, f: FormatId): string {
@@ -424,14 +465,14 @@ export const BUBBLE_FORMATS: FormatId[] = ['chat', 'group'];
 
 /** Default gelap/terang per platform+format — tidak disamakan semua. */
 export function defaultDark(platform: PlatformId, format: FormatId): boolean {
-  if (format === 'story' || format === 'screens' || format === 'live' || format === 'videoCall' || format === 'calls') return true;
+  if (format === 'story' || format === 'screens' || format === 'live' || format === 'videoCall' || format === 'calls' || format === 'capture' || format === 'tv') return true;
   return THEMES[platform].dark;
 }
 
 /** Kontrol Display yang relevan untuk platform+format tertentu. */
 export function displayNeeds(_platform: PlatformId, format: FormatId) {
   const chat = BUBBLE_FORMATS.includes(format);
-  const alwaysDark = format === 'story' || format === 'screens' || format === 'live' || format === 'videoCall' || format === 'calls';
+  const alwaysDark = format === 'story' || format === 'screens' || format === 'live' || format === 'videoCall' || format === 'calls' || format === 'capture' || format === 'tv';
   return {
     dark: !alwaysDark,
     bubbles: chat,
@@ -462,6 +503,20 @@ export const FORMATS: { id: FormatId; name: string; desc: string }[] = [
   { id: 'block', name: 'Block', desc: 'Blocked account notice' },
   { id: 'suspension', name: 'Suspension', desc: 'Account suspended notice' },
   { id: 'channel', name: 'Channel', desc: 'Broadcast channel feed (Telegram)' },
+  { id: 'playlist', name: 'Playlist', desc: 'Spotify playlist page with cover & track list' },
+  { id: 'blend', name: 'Blend', desc: 'Spotify Blend — dua teman, satu playlist' },
+  /* BeReal, Saldo, Berita */
+  { id: 'capture', name: 'Kamera', desc: 'Layar kamera BeReal — timer, foto besar + kecil' },
+  { id: 'tv', name: 'TV Live', desc: 'Siaran berita TV: badge LIVE NEWS + banner bawah' },
+  { id: 'breaking', name: 'Breaking News', desc: 'Kartu berita Breaking News untuk sosmed' },
+  { id: 'koran', name: 'Koran', desc: 'Halaman koran THE DAILY NEWS' },
+  { id: 'bca', name: 'BCA', desc: 'Layar saldo myBCA — kartu rekening & saldo' },
+  { id: 'gopay', name: 'GoPay', desc: 'Layar saldo GoPay — kartu GoPay Coin & saldo' },
+  { id: 'bri', name: 'BRI', desc: 'Layar saldo BRImo' },
+  { id: 'dana', name: 'DANA', desc: 'Layar saldo DANA' },
+  { id: 'mandiri', name: 'Mandiri', desc: 'Layar saldo Livin\' by Mandiri' },
+  { id: 'bni', name: 'BNI', desc: 'Layar saldo wonder by BNI' },
+  { id: 'ovo', name: 'OVO', desc: 'Layar saldo OVO' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -488,6 +543,7 @@ export function defaultScene(format: FormatId = 'chat', platform: PlatformId = '
     },
     story: {
       caption: 'Behind the scenes, take 3.', music: 'Slow Motion — Chase Atlantique', time: '3h', progress: 2, sub: 'version 3. obviously.',
+      stories: [],
     },
     comments: [
       { id: uid(), name: 'Alena Amora', text: 'The timing on the second line is perfect.', time: '2h', likes: 342, verified: true, creator: true,
@@ -576,12 +632,34 @@ export function defaultScene(format: FormatId = 'chat', platform: PlatformId = '
         { id: uid(), text: 'Tomorrow: live breakdown of the edit that blew up last week.', time: 'Yesterday', views: '3.1K', reactions: '🔥 148' },
       ],
     },
+    spotify: {
+      playlistName: 'Golden Hour Mix', playlistDesc: 'Lagu-lagu buat ngedit sampai pagi.',
+      playlistCreator: 'Alena Amora',
+      songs: [
+        { id: uid(), title: 'Golden Hour', artist: 'JVKE', album: 'Golden Hour', dur: '3:29' },
+        { id: uid(), title: 'Slow Motion', artist: 'Chase Atlantique', album: 'Slow Motion', dur: '2:58' },
+        { id: uid(), title: 'Sunny Day', artist: 'Wave to Earth', album: '0.1 Flaws', dur: '3:42' },
+        { id: uid(), title: 'Night Drive', artist: 'Lofi Fruits', album: 'Neon Streets', dur: '2:41' },
+        { id: uid(), title: 'Pastel Sky', artist: 'Kirei', album: 'Pastel', dur: '3:15' },
+      ],
+      blendName: 'Blend', blendWith: 'Jonas Keller',
+    },
     widget: {
       weatherCity: 'Cupertino', weatherTemp: '24°', weatherCond: 'Sunny', weatherHiLo: 'H:26° L:18°',
       calendarTop: 'TUE', calendarDay: '24', calendarEvent1: 'Design review', calendarEvent2: 'Studio shoot',
       clockCity: 'Cupertino',
       batteryPct: '82', batteryDevice: 'iPhone', batteryOther: 'AirPods · 64%',
       musicTitle: 'Golden Hour', musicArtist: 'JVKE', musicProgress: '42%',
+    },
+    bereal: { caption: 'Add a caption...', countdown: '00:00', name: 'alena', location: 'Lisbon, Portugal' },
+    saldo: { amount: '10.000.000.000', name: 'YOUR NAME', account: '000-000-0000', holder: 'Alena Amora' },
+    news: {
+      badge: 'LIVE NEWS', channel: 'MOONDELU NEWS', headline: 'Headline berita utama di sini',
+      text: 'Detail berita singkat dua baris tentang kejadian terkini.', time: '19:41 WIB',
+      title: 'Mercybella Emerges as the Most Promising Rising Star in International Fashion Modeling',
+      body: 'Mercybella is taking the fashion world by storm! Her stunning looks and incredible talent earn her major brand deals and global attention. This rising star is set to shine even brighter on the international stage.',
+      button: 'ACT NOW!', handle: 'breakingnewsinfo', masthead: 'THE DAILY NEWS',
+      columns: 'add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here add text here',
     },
   };
 }

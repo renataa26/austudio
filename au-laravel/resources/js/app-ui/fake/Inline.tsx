@@ -6,6 +6,10 @@ import type { Scene } from './data';
 export const EditCtx = createContext<((fn: (d: Scene) => void) => void) | null>(null);
 export const useEditable = () => useContext(EditCtx) !== null;
 
+/** Navigasi antar-template dalam satu tool (mis. Inbox → Chat, Chat → Inbox). Null di thumbnail. */
+export const GoCtx = createContext<((format: string) => void) | null>(null);
+export const useGo = () => useContext(GoCtx);
+
 /**
  * Edit teks langsung di layar HP.
  * Tidak ada input yang selalu tampak: teks tampil apa adanya, lalu di-klik
@@ -13,7 +17,7 @@ export const useEditable = () => useContext(EditCtx) !== null;
  * blur / Enter → simpan. Dipakai di semua layar platform.
  */
 export function InlineText({
-  value, onChange, style, className, placeholder, as = 'span', editing, onEditingChange, multiline = false, hideOnEdit,
+  value, onChange, style, className, placeholder, as = 'span', editing, onEditingChange, multiline = false, hideOnEdit, onEnter,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -25,11 +29,15 @@ export function InlineText({
   onEditingChange?: (v: boolean) => void;
   multiline?: boolean;
   hideOnEdit?: ReactNode;
+  /** dipanggil saat Enter ditekan (mode composer interaktif) */
+  onEnter?: () => void;
 }) {
   const editable = useEditable();
   const [internal, setInternal] = useState(false);
   const isEditing = editable && (editing ?? internal);
   const setEditing = (v: boolean) => { setInternal(v); onEditingChange?.(v); };
+  const onEnterRef = useRef(onEnter);
+  onEnterRef.current = onEnter;
   const ref = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const valRef = useRef(value);
   valRef.current = value;
@@ -82,7 +90,7 @@ export function InlineText({
     const done = () => doneRef.current();
     const onKey = (e: RKeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); onChange(startVal.current); setEditing(false); }
-      if (!multiline && e.key === 'Enter') { e.preventDefault(); done(); }
+      if (!multiline && e.key === 'Enter') { e.preventDefault(); if (onEnterRef.current) { onEnterRef.current(); setEditing(false); } else done(); }
     };
     return multiline ? (
       <textarea

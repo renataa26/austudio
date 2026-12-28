@@ -1,0 +1,8 @@
+C:/xampp/htdocs/au-tiktok-studio/au-laravel/android/build/classes/com/moondelu/studio/MainActivity$1.class
+C:/xampp/htdocs/au-tiktok-studio/au-laravel/android/build/classes/com/moondelu/studio/MainActivity$2.class
+C:/xampp/htdocs/au-tiktok-studio/au-laravel/android/build/classes/com/moondelu/studio/MainActivity$Bridge$1.class
+C:/xampp/htdocs/au-tiktok-studio/au-laravel/android/build/classes/com/moondelu/studio/MainActivity$Bridge.class
+C:/xampp/htdocs/au-tiktok-studio/au-laravel/android/build/classes/com/moondelu/studio/MainActivity.class
+C:/xampp/htdocs/au-tiktok-studio/au-laravel/android/build/classes/com/moondelu/studio/R$mipmap.class
+C:/xampp/htdocs/au-tiktok-studio/au-laravel/android/build/classes/com/moondelu/studio/R$style.class
+C:/xampp/htdocs/au-tiktok-studio/au-laravel/android/build/classes/com/moondelu/studio/R.class

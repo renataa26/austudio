@@ -1,0 +1,41 @@
+ M au-laravel/.gitignore
+ M au-laravel/bootstrap/app.php
+ M au-laravel/public/favicon.ico
+ M au-laravel/resources/js/app-ui/fake/BrandLogo.tsx
+ M au-laravel/resources/js/app-ui/fake/FakeApp.tsx
+ M au-laravel/resources/js/app-ui/fake/Inboxes.tsx
+ M au-laravel/resources/js/app-ui/fake/Inline.tsx
+ M au-laravel/resources/js/app-ui/fake/Landing.tsx
+ M au-laravel/resources/js/app-ui/fake/Panels.tsx
+ M au-laravel/resources/js/app-ui/fake/Profiles.tsx
+ M au-laravel/resources/js/app-ui/fake/Screens.tsx
+ M au-laravel/resources/js/app-ui/fake/SnapTgScreens.tsx
+ M au-laravel/resources/js/app-ui/fake/XScreens.tsx
+ M au-laravel/resources/js/app-ui/fake/data.ts
+ M au-laravel/resources/js/app-ui/fake/fake.css
+ M au-laravel/resources/js/app-ui/fake/icons.tsx
+ M au-laravel/resources/views/app.blade.php
+ M au-laravel/routes/web.php
+?? .codex-status.txt
+?? .git-check.txt
+?? au-laravel/android/
+?? au-laravel/app/Http/Controllers/AccountController.php
+?? au-laravel/app/Http/Controllers/CheckoutController.php
+?? au-laravel/app/Http/Controllers/LicenseApiController.php
+?? au-laravel/app/Http/Controllers/PaymentWebhookController.php
+?? au-laravel/app/Models/License.php
+?? au-laravel/app/Models/LicenseDevice.php
+?? au-laravel/app/Models/Order.php
+?? au-laravel/app/Models/PaymentEvent.php
+?? au-laravel/app/Services/
+?? au-laravel/config/license.php
+?? au-laravel/config/payment.php
+?? au-laravel/database/migrations/2026_12_28_000001_create_licensing_tables.php
+?? au-laravel/public/apple-touch-icon.png
+?? au-laravel/public/favicon-192.png
+?? au-laravel/public/favicon-32.png
+?? au-laravel/resources/js/app-ui/fake/ExtraScreens.tsx
+?? au-laravel/resources/js/app-ui/fake/Mobile.tsx
+?? au-laravel/resources/views/store.blade.php
+?? git-check.txt
+?? git-status.tmp

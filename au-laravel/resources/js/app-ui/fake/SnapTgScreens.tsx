@@ -1,8 +1,9 @@
 import { useContext } from 'react';
 import type { Scene } from './data';
+import { uid } from './data';
 import { ctxOf, Avatar, Verified, PhoneStatusBar } from './Screens';
 import { Icon } from './icons';
-import { InlineText, EditCtx } from './Inline';
+import { InlineText, EditCtx, useGo } from './Inline';
 
 /* ------------------------------------------------------------------ */
 /* Layar khusus Telegram & Snapchat — mengikuti aplikasi aslinya       */
@@ -14,6 +15,7 @@ const TG_BLUE = '#3390ec';
 export function TelegramChatScreen({ s }: { s: Scene }) {
   const c = ctxOf(s);
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  const go = useGo();
   const { dark } = c;
   const tgBg = dark ? '#0e1621' : '#8dbfd1';
   const hdrBg = dark ? '#17212b' : '#ffffff';
@@ -22,6 +24,14 @@ export function TelegramChatScreen({ s }: { s: Scene }) {
   const outBg = dark ? '#2b5278' : '#effdde';
   const outFg = dark ? '#ffffff' : '#111111';
   const sub = dark ? '#7d8e9b' : '#707579';
+  const sendTg = () => {
+    const text = (s.composerText ?? '').trim();
+    if (!text) return;
+    onUpdate((d) => {
+      d.messages.push({ id: uid(), side: 'out', kind: 'text', text, time: d.status.clock, status: 'read' });
+      d.composerText = '';
+    });
+  };
   const accent = dark ? '#64b5ef' : TG_BLUE;
   const time = (m: { time: string; status?: string }) => (
     <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10.5, color: dark ? '#7d8e9b' : '#a0acb6', flex: 'none', alignSelf: 'flex-end', paddingLeft: 8 }}>
@@ -34,7 +44,7 @@ export function TelegramChatScreen({ s }: { s: Scene }) {
       <PhoneStatusBar c={c} iconColor="#fff" />
       {/* header Telegram */}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 9, padding: '4px 10px 9px', background: hdrBg, boxShadow: '0 1px 0 rgba(0,0,0,.08)' }}>
-        <Icon name="back" size={24} style={{ color: accent }} />
+        <Icon name="back" size={24} onClick={() => go?.('inbox')} style={{ color: accent, cursor: go ? 'pointer' : undefined }} />
         <Avatar src={s.contact.avatar} name={s.contact.name} size={36} bg={c.t.brand} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 15.5, fontWeight: 700, color: dark ? '#fff' : '#111', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -77,12 +87,12 @@ export function TelegramChatScreen({ s }: { s: Scene }) {
           <Icon name="smile" size={22} />
         </span>
         <div style={{ flex: 1, height: 40, borderRadius: 20, background: dark ? '#17212b' : '#fff', display: 'flex', alignItems: 'center', gap: 8, padding: '0 6px 0 14px', fontSize: 14.5, color: dark ? '#fff' : '#111', boxShadow: '0 1px 2px rgba(0,0,0,.12)' }}>
-          <span style={{ flex: 1, display: 'flex', alignItems: 'center' }}><InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} placeholder="Message" /></span>
+          <span style={{ flex: 1, display: 'flex', alignItems: 'center' }}><InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} onEnter={sendTg} placeholder="Message" /></span>
           <span style={{ display: 'grid', placeItems: 'center', color: sub }}><Icon name="camera" size={20} /></span>
           <span style={{ display: 'grid', placeItems: 'center', color: sub, marginRight: 4 }}><Icon name="send" size={19} strokeWidth={1.6} /></span>
         </div>
-        <span style={{ width: 40, height: 40, borderRadius: '50%', background: accent, color: '#fff', display: 'grid', placeItems: 'center', flex: 'none' }}>
-          <Icon name="mic" size={19} />
+        <span onClick={sendTg} style={{ width: 40, height: 40, borderRadius: '50%', background: accent, color: '#fff', display: 'grid', placeItems: 'center', flex: 'none', cursor: 'pointer' }}>
+          <Icon name={(s.composerText ?? '').trim() ? 'send' : 'mic'} size={19} />
         </span>
       </div>
     </div>
@@ -93,19 +103,28 @@ export function TelegramChatScreen({ s }: { s: Scene }) {
 export function SnapChatScreen({ s }: { s: Scene }) {
   const c = ctxOf(s);
   const onUpdate = useContext(EditCtx) ?? (() => {});
+  const go = useGo();
   const { dark } = c;
   const bg = dark ? '#000000' : '#ffffff';
   const inBg = dark ? '#262626' : '#f4f4f4';
   const inFg = dark ? '#ffffff' : '#1c1c1e';
   const snapBlue = '#0fadff';
   const snapYellow = '#fffc00';
+  const sendSnap = () => {
+    const text = (s.composerText ?? '').trim();
+    if (!text) return;
+    onUpdate((d) => {
+      d.messages.push({ id: uid(), side: 'out', kind: 'text', text, time: d.status.clock, status: 'delivered' });
+      d.composerText = '';
+    });
+  };
   const sub = dark ? '#8e8e93' : '#6e6e73';
   return (
     <div className="screen" style={{ background: bg, color: c.headerText }}>
       <PhoneStatusBar c={c} iconColor={dark ? '#fff' : '#111'} />
       {/* header Snapchat: back, avatar dengan cincin kuning, nama + skor, ikon telepon/video */}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 9, padding: '4px 12px 10px' }}>
-        <Icon name="back" size={24} style={{ color: dark ? '#fff' : '#111' }} />
+        <Icon name="back" size={24} onClick={() => go?.('profile')} style={{ color: dark ? '#fff' : '#111', cursor: go ? 'pointer' : undefined }} />
         <span style={{ width: 38, height: 38, borderRadius: '50%', padding: 2, background: snapYellow, flex: 'none' }}>
           <span style={{ display: 'block', width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', border: `1.5px solid ${bg}` }}>
             <Avatar src={s.contact.avatar} name={s.contact.name} size={30} bg="#c4c4c4" />
@@ -149,10 +168,10 @@ export function SnapChatScreen({ s }: { s: Scene }) {
           <Icon name="camera" size={21} />
         </span>
         <div style={{ flex: 1, height: 40, borderRadius: 20, background: dark ? '#1c1c1e' : '#f4f4f4', display: 'flex', alignItems: 'center', padding: '0 14px', fontSize: 14, color: sub }}>
-          <InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} placeholder="Send a chat" />
+          <InlineText value={s.composerText ?? ''} onChange={(v) => onUpdate((d) => { d.composerText = v; })} onEnter={sendSnap} placeholder="Send a chat" />
         </div>
         <span style={{ width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', color: dark ? '#8e8e93' : '#6e6e73' }}><Icon name="sticker" size={21} /></span>
-        <span style={{ width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', color: dark ? '#8e8e93' : '#6e6e73' }}><Icon name="plus" size={21} /></span>
+        <span onClick={sendSnap} style={{ width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', color: (s.composerText ?? '').trim() ? snapBlue : (dark ? '#8e8e93' : '#6e6e73'), cursor: 'pointer' }}><Icon name={(s.composerText ?? '').trim() ? 'send' : 'plus'} size={21} /></span>
       </div>
     </div>
   );
@@ -296,6 +315,7 @@ export function SnapProfileScreen({ s }: { s: Scene }) {
 /** Profile Telegram (Info kontak): avatar tengah, nama + status, @username, nomor telepon, Bio, baris aksi Telegram. */
 export function TelegramProfileScreen({ s }: { s: Scene }) {
   const c = ctxOf(s);
+  const go = useGo();
   const onUpdate = useContext(EditCtx) ?? (() => {});
   const p = s.profile;
   const setProfile = (k: keyof Scene['profile'], v: string | number | boolean) => onUpdate((d) => { (d.profile as Record<string, unknown>)[k] = v; });
@@ -312,7 +332,7 @@ export function TelegramProfileScreen({ s }: { s: Scene }) {
         <PhoneStatusBar c={c} iconColor={fg} />
         {/* header Telegram: back + judul "Info" + ikon edit */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '4px 14px 10px' }}>
-          <Icon name="back" size={24} style={{ color: accent }} />
+          <Icon name="back" size={24} onClick={() => go?.('inbox')} style={{ color: accent, cursor: go ? 'pointer' : undefined }} />
           <div style={{ flex: 1, fontSize: 17, fontWeight: 700 }}>Info</div>
           <Icon name="edit" size={20} style={{ color: accent }} />
         </div>
@@ -431,19 +451,21 @@ export function TelegramChatsScreen({ s }: { s: Scene }) {
 /** Channel Telegram: header channel + jumlah subscriber, postingan dengan views + reactions, footer Unmute. */
 export function TelegramChannelScreen({ s }: { s: Scene }) {
   const c = ctxOf(s);
+  const go = useGo();
   const onUpdate = useContext(EditCtx) ?? (() => {});
   const ch = s.channel;
   const { dark } = c;
   const accent = dark ? '#64b5ef' : TG_BLUE;
-  const bg = dark ? '#0e1621' : '#dfe8ec';
+  const bg = dark ? '#0e1621' : '#c7d6e0';
   const card = dark ? '#17212b' : '#ffffff';
   const sub = dark ? '#7d8e9b' : '#707579';
+  const meta = dark ? '#6d7f8c' : '#a0acb6';
   return (
     <div className="screen" style={{ background: bg, color: c.headerText }}>
-      <PhoneStatusBar c={c} iconColor={c.headerText} />
-      {/* header channel: back, avatar, nama, subscriber */}
+      <PhoneStatusBar c={c} iconColor={dark ? '#fff' : '#111'} />
+      {/* header channel: back, avatar, nama + subscriber, search & menu */}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 9, padding: '4px 10px 9px', background: card, boxShadow: '0 1px 0 rgba(0,0,0,.08)' }}>
-        <Icon name="back" size={24} style={{ color: accent }} />
+        <Icon name="back" size={24} onClick={() => go?.('inbox')} style={{ color: accent, cursor: go ? 'pointer' : undefined }} />
         <Avatar src={s.contact.avatar} name={ch.name} size={38} bg={c.t.brand} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 15.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -455,6 +477,14 @@ export function TelegramChannelScreen({ s }: { s: Scene }) {
         <Icon name="search" size={21} style={{ color: accent }} />
         <Icon name="more" size={22} style={{ color: accent, marginLeft: 6 }} />
       </div>
+      {/* bar pesan tersemat (pinned) seperti Telegram asli */}
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '5px 12px', background: card, borderBottom: '1px solid rgba(0,0,0,.06)' }}>
+        <span style={{ width: 2.5, height: 26, borderRadius: 2, background: accent, flex: 'none' }} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 10.5, fontWeight: 700, color: accent }}>Pinned Message</div>
+          <div style={{ fontSize: 11.5, color: sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ch.bio}</div>
+        </div>
+      </div>
       {/* postingan channel */}
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', padding: '10px 10px 6px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {ch.posts.map((p) => (
@@ -463,21 +493,26 @@ export function TelegramChannelScreen({ s }: { s: Scene }) {
             <div style={{ fontSize: 14.5, lineHeight: 1.4, whiteSpace: 'pre-wrap' }}>
               <InlineText value={p.text} onChange={(v) => onUpdate((d) => { const pp = d.channel.posts.find((x) => x.id === p.id); if (pp) pp.text = v; })} multiline placeholder="post" />
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11.5, color: sub }}>
-              <span><InlineText value={p.reactions} onChange={(v) => onUpdate((d) => { const pp = d.channel.posts.find((x) => x.id === p.id); if (pp) pp.reactions = v; })} /></span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <InlineText value={p.views} onChange={(v) => onUpdate((d) => { const pp = d.channel.posts.find((x) => x.id === p.id); if (pp) pp.views = v; })} />
-                <Icon name="eye" size={13} />
-                <span style={{ marginLeft: 4 }}>{p.time}</span>
-              </span>
+            {/* chip reaksi biru khas channel Telegram */}
+            {p.reactions && (
+              <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 24, padding: '0 9px', borderRadius: 99, background: dark ? 'rgba(100,181,239,.16)' : 'rgba(51,144,236,.12)', color: accent, fontSize: 12.5, fontWeight: 600 }}>
+                  <InlineText value={p.reactions} onChange={(v) => onUpdate((d) => { const pp = d.channel.posts.find((x) => x.id === p.id); if (pp) pp.reactions = v; })} />
+                </span>
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 4, marginTop: 6, fontSize: 11.5, color: meta }}>
+              <InlineText value={p.views} onChange={(v) => onUpdate((d) => { const pp = d.channel.posts.find((x) => x.id === p.id); if (pp) pp.views = v; })} />
+              <Icon name="eye" size={13} />
+              <span style={{ marginLeft: 4 }}>{p.time}</span>
             </div>
           </div>
         ))}
       </div>
-      {/* footer: tombol Unmute */}
+      {/* footer channel Telegram asli: bilah Mute/Unmute dengan ikon speaker */}
       <div style={{ flex: 'none', padding: '8px 12px 22px' }}>
-        <div style={{ height: 44, borderRadius: 22, background: 'rgba(51,144,236,.14)', color: accent, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 15, fontWeight: 700 }}>
-          <Icon name="bell" size={19} /> Unmute
+        <div style={{ height: 44, borderRadius: 12, background: card, boxShadow: '0 1px 2px rgba(0,0,0,.12)', color: accent, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 14.5, fontWeight: 700 }}>
+          <Icon name="mute" size={19} /> Unmute
         </div>
       </div>
     </div>
